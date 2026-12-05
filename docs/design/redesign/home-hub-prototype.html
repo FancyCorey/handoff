@@ -1,0 +1,221 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Handoff home with audio hub (prototype)</title>
+<style>
+@font-face{font-family:"Roboto";font-weight:100 900;src:url(fonts/roboto-latin.woff2) format("woff2")}
+:root{
+ --wall:#1E4A57;--on-wall:#fff;--on-wall-2:#C9DCE1;--ground:#EEF2F3;--surface:#fff;--surface-2:#E4ECEE;
+ --ink:#14262C;--ink-2:#4A5E64;--line:#D6E0E2;--accent:#1E4A57;--accent-ink:#fff;--accent-soft:#D3E6EB;
+ --tag:#F2B134;--tag-ink:#3B2A00;--warn-bg:#FBEBC8;--warn:#8A5A00;--ok:#2F6B4D;
+}
+:root.dark{
+ --wall:#12343E;--on-wall:#E8F1F3;--on-wall-2:#A9C2C8;--ground:#0E1A1E;--surface:#16262B;--surface-2:#22363C;
+ --ink:#E3ECEE;--ink-2:#A6B8BD;--line:#2C4148;--accent:#8CC6D4;--accent-ink:#0B2830;--accent-soft:#1F3E47;
+ --warn-bg:#3A2E12;--warn:#F2C46B;--ok:#8FD3AE;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#C9D3D6;font-family:Roboto,system-ui,sans-serif;display:flex;gap:28px;justify-content:center;align-items:flex-start;padding:24px;min-height:100vh}
+:root.dark body{background:#05090B}
+.side{width:230px;font-size:13px;color:#2C3E44;line-height:1.45;padding-top:8px}
+:root.dark .side{color:#B8C8CC}
+.side h1{font-size:17px;font-weight:500;margin-bottom:8px}
+.side button{font:inherit;font-weight:500;margin:10px 8px 0 0;padding:8px 14px;border-radius:18px;border:1px solid #8FA3A8;background:transparent;color:inherit;cursor:pointer}
+.side ul{margin:10px 0 0 16px}
+.phone{width:390px;height:844px;border-radius:28px;overflow:hidden;background:var(--ground);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.25);display:flex;flex-direction:column;font-size:14px;line-height:1.4}
+.scroll{flex:1;overflow-y:auto;scrollbar-width:none;padding-bottom:28px}
+.scroll::-webkit-scrollbar{display:none}
+.i{display:inline-block;width:24px;height:24px;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat;flex:none}
+.i.s20{width:20px;height:20px}.i.s18{width:18px;height:18px}.i.s28{width:28px;height:28px}
+
+/* app bar */
+.sys{height:28px;background:var(--wall)}
+.bar{background:var(--wall);color:var(--on-wall);display:flex;align-items:center;padding:6px 4px 14px 20px}
+.bar .t{flex:1}.bar b{display:block;font-size:22px;font-weight:500}.bar span{font-size:13px;color:var(--on-wall-2)}
+.ib{width:48px;height:48px;display:grid;place-items:center;border-radius:24px;color:inherit}
+
+/* headphones card */
+.card{background:var(--surface);margin:16px 16px 0;border-radius:24px;border:1px solid var(--line);padding:18px 16px 16px}
+.hp{display:flex;align-items:center;gap:12px}
+.hp .name{font-size:18px;font-weight:500}
+.hp .st{font-size:13px;color:var(--ink-2);display:flex;align-items:center;gap:6px;min-height:19px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--tag);flex:none}
+.stage{position:relative;display:grid;grid-template-columns:repeat(3,1fr);margin:22px 0 6px}
+.stage svg.trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.node{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2);text-align:center}
+.tile{position:relative;width:64px;height:64px;border-radius:20px;background:var(--surface-2);color:var(--ink-2);display:grid;place-items:center;transition:background .45s,color .45s,transform .45s}
+.node.on .tile{background:var(--accent);color:var(--accent-ink)}
+.node.on{color:var(--ink);font-weight:500}
+.node .me{display:block;font-size:11px;font-weight:400;color:var(--ink-2)}
+.ring{position:absolute;inset:0;border-radius:20px;border:2px solid var(--tag);opacity:0}
+.ring.go{animation:ring .7s ease-out}
+@keyframes ring{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.45)}}
+.badge{position:absolute;width:30px;height:30px;border-radius:50%;background:var(--tag);color:var(--tag-ink);display:grid;place-items:center;box-shadow:0 0 0 3px var(--surface),0 3px 8px rgba(0,0,0,.18);z-index:2;will-change:transform}
+.badge.wait{animation:wait 1s ease-in-out infinite}
+@keyframes wait{50%{transform:var(--at) translateY(-4px)}}
+.btn{margin-top:16px;height:52px;border-radius:26px;width:100%;border:none;font:inherit;font-size:16px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:var(--accent-ink);cursor:pointer;transition:opacity .3s}
+.btn[disabled]{background:var(--surface-2);color:var(--ink-2);cursor:default}
+.progress{height:4px;border-radius:2px;background:var(--surface-2);margin-top:14px;overflow:hidden;opacity:0;transition:opacity .3s}
+.progress i{display:block;height:100%;width:0;background:var(--accent);border-radius:2px;transition:width .6s ease}
+
+/* hub */
+.sec{padding:26px 20px 8px;font-size:15px;font-weight:500;color:var(--ink);display:flex;justify-content:space-between;align-items:baseline}
+.sec small{font-size:12px;font-weight:400;color:var(--ink-2)}
+.panel{background:var(--surface);margin:0 16px 10px;border-radius:20px;border:1px solid var(--line);overflow:hidden}
+.ph{display:flex;align-items:center;gap:14px;padding:14px 16px 6px}
+.ph .lead{width:40px;height:40px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+:root.dark .ph .lead{color:var(--accent)}
+.ph b{font-size:16px;font-weight:500;flex:1}
+.ctl{padding:8px 16px 14px}
+.ctl+.ctl{border-top:1px solid var(--line)}
+.lab{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.lab span{font-size:15px}
+.lab output{font-size:14px;font-weight:500}
+.lab output small{font-weight:400;color:var(--ink-2);font-size:12px;margin-left:6px}
+.help{font-size:12.5px;color:var(--ink-2);margin-top:8px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;border-radius:8px;background:linear-gradient(to right,var(--accent) var(--p,50%),var(--surface-2) var(--p,50%));outline:none;position:relative}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:30px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 3px var(--surface);cursor:pointer}
+.capwrap{position:relative}
+.capmark{position:absolute;top:-5px;width:2px;height:26px;background:var(--tag);border-radius:1px;pointer-events:none}
+.capmark::after{content:"Limit";position:absolute;top:28px;left:50%;transform:translateX(-50%);font-size:10.5px;font-weight:500;color:var(--warn);white-space:nowrap}
+.row{display:flex;align-items:center;gap:14px;min-height:56px;padding:6px 16px}
+.row .tx{flex:1}.row .tx span{display:block;font-size:15px}.row .tx small{display:block;font-size:12.5px;color:var(--ink-2)}
+.sw{width:52px;height:32px;border-radius:16px;background:var(--surface-2);box-shadow:inset 0 0 0 2px #8FA3A8;position:relative;flex:none;cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;left:6px;top:6px;width:20px;height:20px;border-radius:50%;background:#8FA3A8;transition:all .2s}
+.sw.on{background:var(--accent);box-shadow:none}
+.sw.on::after{left:24px;top:4px;width:24px;height:24px;background:var(--accent-ink)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--ink-2);cursor:pointer;background:var(--surface)}
+.chip.on{background:var(--accent-soft);border-color:transparent;color:var(--ink)}
+.chip.on::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:var(--ck) center/contain no-repeat;mask:var(--ck) center/contain no-repeat}
+.reveal{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s ease}
+.reveal.open{grid-template-rows:1fr}
+.reveal>div{overflow:hidden}
+.dev{border-top:1px solid var(--line)}
+.dev:first-child{border-top:none}
+.devh{display:flex;align-items:center;gap:14px;padding:10px 16px;min-height:64px;cursor:pointer}
+.devh .lead{width:40px;height:40px;border-radius:12px;background:var(--surface-2);color:var(--ink-2);display:grid;place-items:center}
+.devh .tx{flex:1}.devh .tx span{display:block;font-size:15px}.devh .tx small{display:block;font-size:12.5px;color:var(--ink-2)}
+.devh .chev{transition:transform .3s;color:var(--ink-2)}
+.dev.open .chev{transform:rotate(180deg)}
+.devb{padding:0 16px 16px}
+.devb .q{font-size:13px;font-weight:500;color:var(--ink-2);margin:12px 0 8px}
+.banner{margin:14px 16px 0;padding:14px 16px;border-radius:16px;background:var(--warn-bg);display:flex;gap:12px}
+.banner .i{color:var(--warn)}
+.banner b{display:block;font-weight:500;font-size:14.5px}
+.banner p{font-size:13px;color:var(--ink-2);margin-top:2px}
+.banner .lnk{display:inline-block;margin-top:8px;font-weight:500;color:var(--accent);font-size:14px}
+.note{margin:8px 22px 0;font-size:12.5px;color:var(--ink-2)}
+.more{display:flex;justify-content:center;align-items:center;min-height:48px;border-top:1px solid var(--line);color:var(--accent);font-weight:500;font-size:14px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="side">
+ <h1>Home + audio hub</h1>
+ <p>One screen. The top shows where the headphones are and moves them. Scroll down for every sound setting, changed in place.</p>
+ <button id="replay">Play the move</button><button id="theme">Dark mode</button>
+ <ul><li>Headphones badge sits on the device that has them and flies across when moved.</li><li>Tap a device under <i>Each device</i> to open its settings.</li><li>The colour scheme follows the device; the button only previews it.</li></ul>
+</div>
+
+<div class="phone">
+ <div class="sys"></div>
+ <header class="bar"><div class="t"><b>Handoff</b><span>This tablet</span></div><span class="ib" aria-label="Settings"><span class="i" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Ik00MzMtODBxLTI3IDAtNDYuNS0xOFQzNjMtMTQybC05LTY2cS0xMy01LTI0LjUtMTJUMzA3LTIzNWwtNjIgMjZxLTI1IDExLTUwIDJ0LTM5LTMybC00Ny04MnEtMTQtMjMtOC00OXQyNy00M2w1My00MHEtMS03LTEtMTMuNXYtMjdxMC02LjUgMS0xMy41bC01My00MHEtMjEtMTctMjctNDN0OC00OWw0Ny04MnExNC0yMyAzOS0zMnQ1MCAybDYyIDI2cTExLTggMjMtMTV0MjQtMTJsOS02NnE0LTI2IDIzLjUtNDR0NDYuNS0xOGg5NHEyNyAwIDQ2LjUgMTh0MjMuNSA0NGw5IDY2cTEzIDUgMjQuNSAxMnQyMi41IDE1bDYyLTI2cTI1LTExIDUwLTJ0MzkgMzJsNDcgODJxMTQgMjMgOCA0OXQtMjcgNDNsLTUzIDQwcTEgNyAxIDEzLjV2MjdxMCA2LjUtMiAxMy41bDUzIDQwcTIxIDE3IDI3IDQzdC04IDQ5bC00OCA4MnEtMTQgMjMtMzkgMzJ0LTUwLTJsLTYwLTI2cS0xMSA4LTIzIDE1dC0yNCAxMmwtOSA2NnEtNCAyNi0yMy41IDQ0VDUyNy04MGgtOTRabTctODBoNzlsMTQtMTA2cTMxLTggNTcuNS0yMy41VDYzOS0zMjdsOTkgNDEgMzktNjgtODYtNjVxNS0xNCA3LTI5LjV0Mi0zMS41cTAtMTYtMi0zMS41dC03LTI5LjVsODYtNjUtMzktNjgtOTkgNDJxLTIyLTIzLTQ4LjUtMzguNVQ1MzMtNjk0bC0xMy0xMDZoLTc5bC0xNCAxMDZxLTMxIDgtNTcuNSAyMy41VDMyMS02MzNsLTk5LTQxLTM5IDY4IDg2IDY0cS01IDE1LTcgMzB0LTIgMzJxMCAxNiAyIDMxdDcgMzBsLTg2IDY1IDM5IDY4IDk5LTQycTIyIDIzIDQ4LjUgMzguNVQ0MjctMjY2bDEzIDEwNlptNDItMTgwcTU4IDAgOTktNDF0NDEtOTlxMC01OC00MS05OXQtOTktNDFxLTU5IDAtOTkuNSA0MVQzNDItNDgwcTAgNTggNDAuNSA5OXQ5OS41IDQxWm0tMi0xNDBaIi8+PC9zdmc+')"></span></span></header>
+ <div class="scroll">
+
+  <section class="card" aria-label="Your headphones">
+   <div class="hp"><div style="flex:1"><div class="name">Aurora Buds</div><div class="st" id="st"><span class="dot"></span><span id="stt">On Studio PC · 70%</span></div></div></div>
+   <div class="stage" id="stage">
+    <svg class="trail" id="trail"><path id="tp" fill="none" stroke="var(--tag)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 8" opacity="0"/></svg>
+    <div class="node" data-i="0"><div class="tile"><span class="i s28" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Ik0yODAtNDBxLTMzIDAtNTYuNS0yMy41VDIwMC0xMjB2LTcyMHEwLTMzIDIzLjUtNTYuNVQyODAtOTIwaDQwMHEzMyAwIDU2LjUgMjMuNVQ3NjAtODQwdjEyNHExOCA3IDI5IDIydDExIDM0djgwcTAgMTktMTEgMzR0LTI5IDIydjQwNHEwIDMzLTIzLjUgNTYuNVQ2ODAtNDBIMjgwWm0wLTgwaDQwMHYtNzIwSDI4MHY3MjBabTAgMHYtNzIwIDcyMFptMjI4LjUtNjExLjVRNTIwLTc0MyA1MjAtNzYwdC0xMS41LTI4LjVRNDk3LTgwMCA0ODAtODAwdC0yOC41IDExLjVRNDQwLTc3NyA0NDAtNzYwdDExLjUgMjguNVE0NjMtNzIwIDQ4MC03MjB0MjguNS0xMS41WiIvPjwvc3ZnPg==')"></span><span class="ring"></span></div><div>Galaxy S22</div></div>
+    <div class="node" data-i="1"><div class="tile"><span class="i s28" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Ik0yMDAtNDBxLTMzIDAtNTYuNS0yMy41VDEyMC0xMjB2LTcyMHEwLTMzIDIzLjUtNTYuNVQyMDAtOTIwaDU2MHEzMyAwIDU2LjUgMjMuNVQ4NDAtODQwdjcyMHEwIDMzLTIzLjUgNTYuNVQ3NjAtNDBIMjAwWm0wLTIwMHYxMjBoNTYwdi0xMjBIMjAwWm0yMjAgODBoMTIwcTggMCAxNC02dDYtMTRxMC04LTYtMTR0LTE0LTZINDIwcS04IDAtMTQgNnQtNiAxNHEwIDggNiAxNHQxNCA2Wk0yMDAtMzIwaDU2MHYtNDAwSDIwMHY0MDBabTAtNDgwaDU2MHYtNDBIMjAwdjQwWm0wIDB2LTQwIDQwWm0wIDU2MHYxMjAtMTIwWiIvPjwvc3ZnPg==')"></span><span class="ring"></span></div><div>This tablet</div></div>
+    <div class="node on" data-i="2"><div class="tile"><span class="i s28" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Ik04MC0xMjBxLTE3IDAtMjguNS0xMS41VDQwLTE2MHEwLTE3IDExLjUtMjguNVQ4MC0yMDBoODAwcTE3IDAgMjguNSAxMS41VDkyMC0xNjBxMCAxNy0xMS41IDI4LjVUODgwLTEyMEg4MFptODAtMTIwcS0zMyAwLTU2LjUtMjMuNVQ4MC0zMjB2LTQ0MHEwLTMzIDIzLjUtNTYuNVQxNjAtODQwaDY0MHEzMyAwIDU2LjUgMjMuNVQ4ODAtNzYwdjQ0MHEwIDMzLTIzLjUgNTYuNVQ4MDAtMjQwSDE2MFptMC04MGg2NDB2LTQ0MEgxNjB2NDQwWm0wIDB2LTQ0MCA0NDBaIi8+PC9zdmc+')"></span><span class="ring"></span></div><div>Studio PC</div></div>
+    <div class="badge" id="badge"><span class="i s18" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Ik0yODAtMTIwaC04MHEtMzMgMC01Ni41LTIzLjVUMTIwLTIwMHYtMjgwcTAtNzUgMjguNS0xNDAuNXQ3Ny0xMTRxNDguNS00OC41IDExNC03N1Q0ODAtODQwcTc1IDAgMTQwLjUgMjguNXQxMTQgNzdxNDguNSA0OC41IDc3IDExNFQ4NDAtNDgwdjI4MHEwIDMzLTIzLjUgNTYuNVQ3NjAtMTIwaC04MHEtMzMgMC01Ni41LTIzLjVUNjAwLTIwMHYtMTYwcTAtMzMgMjMuNS01Ni41VDY4MC00NDBoODB2LTQwcTAtMTE3LTgxLjUtMTk4LjVUNDgwLTc2MHEtMTE3IDAtMTk4LjUgODEuNVQyMDAtNDgwdjQwaDgwcTMzIDAgNTYuNSAyMy41VDM2MC0zNjB2MTYwcTAgMzMtMjMuNSA1Ni41VDI4MC0xMjBabTAtMjQwaC04MHYxNjBoODB2LTE2MFptNDAwIDB2MTYwaDgwdi0xNjBoLTgwWm0tNDAwIDBoLTgwIDgwWm00MDAgMGg4MC04MFoiLz48L3N2Zz4=')"></span></div>
+   </div>
+   <div class="progress" id="prog"><i></i></div>
+   <button class="btn" id="move"><span class="i s20" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Im0yMzMtMzIwIDc1IDc1cTExIDExIDExIDI3LjVUMzA4LTE4OXEtMTIgMTItMjguNSAxMlQyNTEtMTg5TDEwOC0zMzJxLTYtNi04LjUtMTNUOTctMzYwcTAtOCAyLjUtMTV0OC41LTEzbDE0NC0xNDRxMTItMTIgMjgtMTEuNXQyOCAxMi41cTExIDEyIDExLjUgMjhUMzA4LTQ3NWwtNzUgNzVoMjQ3cTE3IDAgMjguNSAxMS41VDUyMC0zNjBxMCAxNy0xMS41IDI4LjVUNDgwLTMyMEgyMzNabTQ5NC0yNDBINDgwcS0xNyAwLTI4LjUtMTEuNVQ0NDAtNjAwcTAtMTcgMTEuNS0yOC41VDQ4MC02NDBoMjQ3bC03NS03NXEtMTEtMTEtMTEtMjcuNXQxMS0yOC41cTEyLTEyIDI4LjUtMTJ0MjguNSAxMmwxNDMgMTQzcTYgNiA4LjUgMTN0Mi41IDE1cTAgOC0yLjUgMTV0LTguNSAxM0w3MDgtNDI4cS0xMiAxMi0yOCAxMS41VDY1Mi00MjlxLTExLTEyLTExLjUtMjh0MTEuNS0yOGw3NS03NVoiLz48L3N2Zz4=')"></span><span id="movet">Move here</span></button>
+  </section>
+
+  <div class="banner" role="status"><span class="i" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Ik01MDguNS0yOTEuNVE1MjAtMzAzIDUyMC0zMjB2LTE2MHEwLTE3LTExLjUtMjguNVQ0ODAtNTIwcS0xNyAwLTI4LjUgMTEuNVQ0NDAtNDgwdjE2MHEwIDE3IDExLjUgMjguNVQ0ODAtMjgwcTE3IDAgMjguNS0xMS41Wm0wLTMyMFE1MjAtNjIzIDUyMC02NDB0LTExLjUtMjguNVE0OTctNjgwIDQ4MC02ODB0LTI4LjUgMTEuNVE0NDAtNjU3IDQ0MC02NDB0MTEuNSAyOC41UTQ2My02MDAgNDgwLTYwMHQyOC41LTExLjVaTTQ4MC04MHEtODMgMC0xNTYtMzEuNVQxOTctMTk3cS01NC01NC04NS41LTEyN1Q4MC00ODBxMC04MyAzMS41LTE1NlQxOTctNzYzcTU0LTU0IDEyNy04NS41VDQ4MC04ODBxODMgMCAxNTYgMzEuNVQ3NjMtNzYzcTU0IDU0IDg1LjUgMTI3VDg4MC00ODBxMCA4My0zMS41IDE1NlQ3NjMtMTk3cS01NCA1NC0xMjcgODUuNVQ0ODAtODBabTAtODBxMTM0IDAgMjI3LTkzdDkzLTIyN3EwLTEzNC05My0yMjd0LTIyNy05M3EtMTM0IDAtMjI3IDkzdC05MyAyMjdxMCAxMzQgOTMgMjI3dDIyNyA5M1ptMC0zMjBaIi8+PC9zdmc+')"></span><div><b>These settings only work while Handoff is open</b><p>Let Handoff stay reachable so they work all the time.</p><span class="lnk">Turn on</span></div></div>
+
+  <div class="sec">Sound</div>
+  <section class="panel">
+   <div class="ctl" style="padding-top:16px"><div class="lab"><span>Media volume</span><output id="vo">45%<small>about −21 dB</small></output></div>
+    <div class="capwrap" style="padding-bottom:16px"><input type="range" id="vol" min="0" max="100" value="45" aria-label="Media volume"><span class="capmark" id="cap" style="left:80%"></span></div>
+   </div>
+   <div class="row"><div class="tx"><span>Volume limit</span><small>Never louder than 80% · about −4 dB</small></div><span class="sw on" role="switch" aria-checked="true"></span></div>
+   <div class="row" style="border-top:1px solid var(--line)"><div class="tx"><span>Smooth volume changes</span><small>Fades over 1 second instead of jumping</small></div><span class="sw on" role="switch" aria-checked="true"></span></div>
+  </section>
+
+  <div class="sec">During calls</div>
+  <section class="panel">
+   <div class="ctl" style="padding-top:16px"><div class="lab"><span>Music while you're on a call</span></div>
+    <div class="chips" id="callc"><span class="chip on" data-v="lower">Turn down</span><span class="chip" data-v="pause">Pause</span><span class="chip" data-v="leave">Leave it</span></div>
+    <div class="reveal open" id="lowerbox"><div><div style="padding-top:16px"><div class="lab"><span style="font-size:14px;color:var(--ink-2)">Music level on a call</span><output id="co">20%<small>about −24 dB</small></output></div><input type="range" id="cl" min="0" max="100" value="20" aria-label="Music level on a call"></div></div></div>
+   </div>
+   <div class="row" style="border-top:1px solid var(--line)"><div class="tx"><span>Limit call volume</span><small>Calls never louder than 70%</small></div><span class="sw" role="switch" aria-checked="false"></span></div>
+  </section>
+
+  <div class="sec">Each device <small>Runs when it connects or disconnects</small></div>
+  <section class="panel" id="devs">
+   <div class="dev open">
+    <div class="devh"><span class="lead"><span class="i" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Ik0yNDAtMjAwdjIwcTAgMjUtMTcuNSA0Mi41VDE4MC0xMjBxLTI1IDAtNDIuNS0xNy41VDEyMC0xODB2LTI4NnEwLTcgMS0xNHQzLTEzbDc1LTIxM3E4LTI0IDI5LTM5dDQ3LTE1aDQxMHEyNiAwIDQ3IDE1dDI5IDM5bDc1IDIxM3EyIDYgMyAxM3QxIDE0djI4NnEwIDI1LTE3LjUgNDIuNVQ3ODAtMTIwcS0yNSAwLTQyLjUtMTcuNVQ3MjAtMTgwdi0yMEgyNDBabS04LTM2MGg0OTZsLTQyLTEyMEgyNzRsLTQyIDEyMFptLTMyIDgwdjIwMC0yMDBabTEwMCAxNjBxMjUgMCA0Mi41LTE3LjVUMzYwLTM4MHEwLTI1LTE3LjUtNDIuNVQzMDAtNDQwcS0yNSAwLTQyLjUgMTcuNVQyNDAtMzgwcTAgMjUgMTcuNSA0Mi41VDMwMC0zMjBabTM2MCAwcTI1IDAgNDIuNS0xNy41VDcyMC0zODBxMC0yNS0xNy41LTQyLjVUNjYwLTQ0MHEtMjUgMC00Mi41IDE3LjVUNjAwLTM4MHEwIDI1IDE3LjUgNDIuNVQ2NjAtMzIwWm0tNDYwIDQwaDU2MHYtMjAwSDIwMHYyMDBaIi8+PC9zdmc+')"></span></span><div class="tx"><span>Car stereo</span><small>Volume 60% · pause when it disconnects</small></div><span class="i chev" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTE2LjU5IDguNTlMMTIgMTMuMTcgNy40MSA4LjU5IDYgMTBsNiA2IDYtNnoiLz48L3N2Zz4=')"></span></div>
+    <div class="reveal open"><div><div class="devb">
+     <div class="q">When it connects</div>
+     <div class="lab"><span style="font-size:14px">Set media volume</span><output>60%<small>about −14 dB</small></output></div><input type="range" min="0" max="100" value="60" style="--p:60%" aria-label="Car media volume">
+     <div class="q" style="margin-top:16px">When it disconnects</div>
+     <div class="chips"><span class="chip on">Pause</span><span class="chip">Move to Aurora Buds</span><span class="chip">Nothing</span></div>
+    </div></div></div>
+   </div>
+   <div class="dev">
+    <div class="devh"><span class="lead"><span class="i" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Ik0yODAtMTIwaC04MHEtMzMgMC01Ni41LTIzLjVUMTIwLTIwMHYtMjgwcTAtNzUgMjguNS0xNDAuNXQ3Ny0xMTRxNDguNS00OC41IDExNC03N1Q0ODAtODQwcTc1IDAgMTQwLjUgMjguNXQxMTQgNzdxNDguNSA0OC41IDc3IDExNFQ4NDAtNDgwdjI4MHEwIDMzLTIzLjUgNTYuNVQ3NjAtMTIwaC04MHEtMzMgMC01Ni41LTIzLjVUNjAwLTIwMHYtMTYwcTAtMzMgMjMuNS01Ni41VDY4MC00NDBoODB2LTQwcTAtMTE3LTgxLjUtMTk4LjVUNDgwLTc2MHEtMTE3IDAtMTk4LjUgODEuNVQyMDAtNDgwdjQwaDgwcTMzIDAgNTYuNSAyMy41VDM2MC0zNjB2MTYwcTAgMzMtMjMuNSA1Ni41VDI4MC0xMjBabTAtMjQwaC04MHYxNjBoODB2LTE2MFptNDAwIDB2MTYwaDgwdi0xNjBoLTgwWm0tNDAwIDBoLTgwIDgwWm00MDAgMGg4MC04MFoiLz48L3N2Zz4=')"></span></span><div class="tx"><span>Aurora Buds</span><small>Never louder than 80%</small></div><span class="i chev" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTE2LjU5IDguNTlMMTIgMTMuMTcgNy40MSA4LjU5IDYgMTBsNiA2IDYtNnoiLz48L3N2Zz4=')"></span></div>
+    <div class="reveal"><div><div class="devb"><div class="q">While connected</div><div class="lab"><span style="font-size:14px">Loudest</span><output>80%<small>about −6 dB</small></output></div><input type="range" min="0" max="100" value="80" style="--p:80%" aria-label="Aurora Buds limit"></div></div></div>
+   </div>
+   <div class="dev">
+    <div class="devh"><span class="lead"><span class="i" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Ik02ODAtODBIMjgwcS0zMyAwLTU2LjUtMjMuNVQyMDAtMTYwdi02NDBxMC0zMyAyMy41LTU2LjVUMjgwLTg4MGg0MDBxMzMgMCA1Ni41IDIzLjVUNzYwLTgwMHY2NDBxMCAzMy0yMy41IDU2LjVUNjgwLTgwWm0wLTgwdi02NDBIMjgwdjY0MGg0MDBaTTUzNi41LTYyMy41UTU2MC02NDcgNTYwLTY4MHQtMjMuNS01Ni41UTUxMy03NjAgNDgwLTc2MHQtNTYuNSAyMy41UTQwMC03MTMgNDAwLTY4MHQyMy41IDU2LjVRNDQ3LTYwMCA0ODAtNjAwdDU2LjUtMjMuNVpNNTkzLTI0N3E0Ny00NyA0Ny0xMTN0LTQ3LTExM3EtNDctNDctMTEzLTQ3dC0xMTMgNDdxLTQ3IDQ3LTQ3IDExM3Q0NyAxMTNxNDcgNDcgMTEzIDQ3dDExMy00N1ptLTE2OS41LTU2LjVRNDAwLTMyNyA0MDAtMzYwdDIzLjUtNTYuNVE0NDctNDQwIDQ4MC00NDB0NTYuNSAyMy41UTU2MC0zOTMgNTYwLTM2MHQtMjMuNSA1Ni41UTUxMy0yODAgNDgwLTI4MHQtNTYuNS0yMy41Wk0yODAtODAwdjY0MC02NDBaIi8+PC9zdmc+')"></span></span><div class="tx"><span>Kitchen speaker</span><small>Nothing set</small></div><span class="i chev" style="--m:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTE2LjU5IDguNTlMMTIgMTMuMTcgNy40MSA4LjU5IDYgMTBsNiA2IDYtNnoiLz48L3N2Zz4=')"></span></div>
+    <div class="reveal"><div><div class="devb"><div class="q">When it connects</div><div class="chips"><span class="chip">Set volume</span><span class="chip">Start playing</span></div></div></div></div>
+   </div>
+   <div class="more">Show 4 more paired devices</div>
+  </section>
+  <p class="note">These settings are for this tablet. Each of your devices keeps its own.</p>
+ </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const ck="url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTkgMTYuMTdMNC44MyAxMmwtMS40MiAxLjQxTDkgMTkgMjEgN2wtMS40MS0xLjQxeiIvPjwvc3ZnPg==')";document.documentElement.style.setProperty("--ck",ck);
+if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark");
+$("#theme").onclick=()=>{const d=document.documentElement.classList.toggle("dark");$("#theme").textContent=d?"Light mode":"Dark mode";place(cur,false)};
+
+/* sliders */
+const db=p=>p<=0?"muted":"about "+(Math.round(20*Math.log10((p/100)**2)))+" dB";
+function bindRange(r,o){const f=()=>{r.style.setProperty("--p",r.value+"%");if(o)o.innerHTML=r.value+"%<small>"+db(+r.value).replace("about -","about −")+"</small>"};r.addEventListener("input",f);f()}
+const vol=$("#vol");bindRange(vol,$("#vo"));vol.addEventListener("input",()=>{if(+vol.value>80){vol.value=80;vol.dispatchEvent(new Event("input"))}});
+bindRange($("#cl"),$("#co"));
+document.querySelectorAll(".devb input[type=range]").forEach(r=>bindRange(r,r.previousElementSibling.querySelector("output")));
+document.querySelectorAll(".sw").forEach(s=>s.onclick=()=>{s.classList.toggle("on");s.setAttribute("aria-checked",s.classList.contains("on"))});
+document.querySelectorAll(".chips").forEach(g=>g.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{g.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));c.classList.add("on");if(g.id==="callc")$("#lowerbox").classList.toggle("open",c.dataset.v==="lower")}));
+document.querySelectorAll(".devh").forEach(h=>h.onclick=()=>{const d=h.parentElement,o=!d.classList.contains("open");d.classList.toggle("open",o);d.querySelector(".reveal").classList.toggle("open",o)});
+
+/* move animation */
+const stage=$("#stage"),badge=$("#badge"),nodes=[...document.querySelectorAll(".node")],tp=$("#tp");
+const names=["Galaxy S22","this tablet","Studio PC"];let cur=2,busy=false;
+function pos(i){const s=stage.getBoundingClientRect(),t=nodes[i].querySelector(".tile").getBoundingClientRect();return{x:t.right-s.left-22,y:t.top-s.top-8,cx:t.left-s.left+t.width/2,cy:t.top-s.top}}
+function place(i){const p=pos(i);badge.style.setProperty("--at",`translate(${p.x}px,${p.y}px)`);badge.style.transform=`translate(${p.x}px,${p.y}px)`}
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function fly(a,b,ms){return new Promise(res=>{const A=pos(a),B=pos(b),lift=46;tp.setAttribute("d",`M${A.x+15} ${A.y+15} Q${(A.x+B.x)/2+15} ${Math.min(A.y,B.y)-lift*1.6+15} ${B.x+15} ${B.y+15}`);
+ const L=tp.getTotalLength();tp.style.strokeDasharray="1 8";tp.setAttribute("opacity","0.9");let st;
+ const step=now=>{st??=now;const t=Math.min(1,(now-st)/ms),e=ease(t);const x=A.x+(B.x-A.x)*e,y=A.y+(B.y-A.y)*e-lift*Math.sin(Math.PI*e),sc=1+.18*Math.sin(Math.PI*e),rot=-10*Math.sin(Math.PI*e)*(B.x>A.x?-1:1);
+  badge.style.transform=`translate(${x}px,${y}px) scale(${sc}) rotate(${rot}deg)`;tp.style.clipPath=`inset(0 0 0 0)`;tp.setAttribute("opacity",String(.9*(1-Math.max(0,t-.6)/.4)));
+  if(t<1)requestAnimationFrame(step);else{tp.setAttribute("opacity","0");res()}};requestAnimationFrame(step)})}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const prog=$("#prog"),bar=prog.firstElementChild,stt=$("#stt"),btn=$("#move"),movet=$("#movet");
+async function move(to){if(busy||to===cur)return;busy=true;btn.disabled=true;prog.style.opacity=1;
+ stt.textContent=`Asking ${names[cur].replace("this tablet","this tablet")} to let go…`;movet.textContent="Moving…";bar.style.width="30%";
+ badge.classList.add("wait");await sleep(1100);badge.classList.remove("wait");
+ stt.textContent="Connecting to "+names[to]+"…";bar.style.width="70%";
+ nodes[cur].classList.remove("on");await fly(cur,to,950);
+ nodes[to].classList.add("on");const r=nodes[to].querySelector(".ring");r.classList.remove("go");void r.offsetWidth;r.classList.add("go");
+ cur=to;place(cur);bar.style.width="100%";await sleep(350);prog.style.opacity=0;await sleep(300);bar.style.width="0";
+ stt.textContent=(to===1?"On this tablet":"On "+names[to])+" · 70%";movet.textContent=to===1?"Playing here":"Move here";btn.disabled=to===1;busy=false}
+btn.onclick=()=>move(1);
+$("#replay").onclick=async()=>{if(busy)return;if(cur===1){nodes[1].classList.remove("on");nodes[2].classList.add("on");cur=2;place(2);stt.textContent="On Studio PC · 70%";movet.textContent="Move here";btn.disabled=false;await sleep(400)}move(1)};
+addEventListener("resize",()=>place(cur));
+requestAnimationFrame(()=>place(cur));
+</script>
+</body></html>
