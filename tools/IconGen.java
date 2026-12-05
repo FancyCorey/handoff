@@ -61,6 +61,14 @@ public class IconGen {
      */
     static double CX, CY;
 
+    /**
+     * Optical lift, in grid units. The earcups and the white band carry the drawing's weight low,
+     * and the pale arrow at the top fades into the background, so an edge-centred glyph looks low.
+     * Every output places the point this far below the edge centre at the middle, raising the glyph.
+     * Chosen by eye from 0, 1.5, 3 and 4.5 (the ink's own centre is about 1.2 low).
+     */
+    static final double OPTICAL_LIFT = 3;
+
     /** Middle of the 108 grid: where the glyph's centre lands in the launcher and rounded-square icons. */
     static final double MID = 54;
 
@@ -71,8 +79,9 @@ public class IconGen {
         Geometry g = new Geometry();
         Rectangle2D box = glyphArea(g).getBounds2D();
         CX = box.getCenterX();
-        CY = box.getCenterY();
-        System.out.printf(Locale.ROOT, "glyph %.2f x %.2f, centred on (%.2f, %.2f)%n", box.getWidth(), box.getHeight(), CX, CY);
+        CY = box.getCenterY() + OPTICAL_LIFT;
+        System.out.printf(Locale.ROOT, "glyph %.2f x %.2f, edges centred on (%.2f, %.2f), placed at (%.2f, %.2f)%n",
+            box.getWidth(), box.getHeight(), CX, box.getCenterY(), CX, CY);
         write("docs/brand/handoff-logo.svg", svgLogo(g));
         write("docs/brand/handoff-mark.svg", svgMark(g));
         String res = "app/src/main/res/drawable/";

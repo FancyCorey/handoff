@@ -16,7 +16,7 @@
         </aapt:attr>
     </path>
     <group android:translateX="-0.00" android:translateY="-0.00">
-        <group android:pivotX="54.00" android:pivotY="52.49" android:translateX="0.00" android:translateY="1.51" android:scaleX="1.12" android:scaleY="1.12">
+        <group android:pivotX="54.00" android:pivotY="55.49" android:translateX="0.00" android:translateY="-1.49" android:scaleX="1.12" android:scaleY="1.12">
             <path
                 android:pathData="M28.00,61.50 A22.00,22.00 0 0 1 52.50,39.64"
                 android:strokeWidth="9.00"

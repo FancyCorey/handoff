@@ -21,7 +21,7 @@ It replaced the earlier marks (headphones with a small yellow arrow, then an H w
 
 Every logo file is generated from one geometry by [`tools/IconGen.java`](../tools/IconGen.java): the SVG master and mark, all Android vector drawables, the PNG and ICO files and the Play Store icon. To change the logo, change the constants there and run `java tools/IconGen.java` from the repository root. Don't edit the generated files.
 
-The generator measures the glyph's outer edges (strokes included) and puts their centre in the middle of every canvas: the launcher and rounded-square icons, the header tile, the tile and mono-mark crops, and the PNG and ICO files. Never centre it on a hand-picked point. An earlier fixed centre sat 3 grid units below the drawing and left the glyph visibly high in the header tile.
+The generator measures the glyph's outer edges (strokes included), then places it optically: 3 grid units higher than edge-centred, in every canvas (the launcher and rounded-square icons, the header tile, the tile and mono-mark crops, and the PNG and ICO files). Edge-centred, it looks low: the earcups and the white band carry the weight at the bottom and the pale arrow fades at the top. The lift was chosen by eye from 0, 1.5, 3 and 4.5 units. Never place it on a hand-picked point; change `OPTICAL_LIFT` and regenerate.
 
 ### Checked where it's used
 
