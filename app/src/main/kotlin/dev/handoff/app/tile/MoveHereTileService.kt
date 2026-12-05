@@ -10,7 +10,7 @@ import dev.handoff.app.MainActivity
 import dev.handoff.app.R
 import dev.handoff.app.persistence.SettingsRepository
 import dev.handoff.core.overview.DeviceOverview
-import dev.handoff.app.runtime.HandoffActions
+import dev.handoff.app.service.OutsideMoves
 import dev.handoff.core.overview.OverviewRepository
 import dev.handoff.core.handoff.TransferTrigger
 import dev.handoff.core.ownership.Ownership
@@ -34,7 +34,7 @@ import org.koin.android.ext.android.inject
 class MoveHereTileService : TileService() {
     private val overview: OverviewRepository by inject()
     private val settings: SettingsRepository by inject()
-    private val actions: HandoffActions by inject()
+    private val moves: OutsideMoves by inject()
     private var scope: CoroutineScope? = null
     private var current: DeviceOverview? = null
     private var setupComplete = false
@@ -67,7 +67,7 @@ class MoveHereTileService : TileService() {
             !setupComplete || device == null || device.device.localDeviceId == null -> openApp()
             device.connectedHere || device.transferRunning -> render(device)
             else -> {
-                actions.moveHere(device.device.logicalId, TransferTrigger.QUICK_SETTINGS_TILE)
+                moves.start(device.device.logicalId, TransferTrigger.QUICK_SETTINGS_TILE)
                 qsTile?.apply {
                     subtitle = getString(R.string.tile_moving)
                     updateTile()

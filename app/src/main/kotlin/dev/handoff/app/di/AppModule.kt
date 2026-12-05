@@ -40,6 +40,7 @@ import dev.handoff.core.text.HandoffTexts
 import dev.handoff.app.ui.ThisDevice
 import dev.handoff.app.service.HandoffService
 import dev.handoff.app.service.Notifications
+import dev.handoff.app.service.OutsideMoves
 import dev.handoff.bluetooth.AndroidBluetoothAudioController
 import dev.handoff.bluetooth.CompatibilityStore
 import dev.handoff.core.bluetooth.BluetoothAudioController
@@ -91,6 +92,7 @@ val appModule = module {
     single { HandoffDatabase.build(androidContext()) }
     single { SettingsRepository(androidContext(), get(APP_SCOPE)) }
     single { Notifications(androidContext()) }
+    single { OutsideMoves(get(), get(), get()) }
     single<EventLog> { InMemoryEventLog(sink = { Log.i("Handoff", it.format()) }) }
     single { HandoffPolicy() }
     single { DeviceLocks() }
@@ -231,7 +233,7 @@ val appModule = module {
         )
     }
     single { HandoffActions(get(APP_SCOPE), get(), get(), get()) }
-    single { AudioHub(androidContext(), get(), get(), get(), get(APP_SCOPE)) }
+    single { AudioHub(androidContext(), get(), get(), get(), get(APP_SCOPE), get()) }
     single {
         val settings = get<SettingsRepository>()
         MoveCount(get(APP_SCOPE), get(), load = { settings.current().movesDone }, save = settings::setMovesDone)

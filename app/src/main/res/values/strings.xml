@@ -13,9 +13,37 @@
     <string name="channel_prompts">Move suggestions</string>
     <string name="channel_prompts_desc">Asks before moving your headphones when something starts playing.</string>
     <string name="notif_service_title">Staying reachable</string>
-    <string name="notif_service_text">Your other devices can take your headphones from %1$s.</string>
+    <string name="notif_service_text">Other devices can take your headphones.</string>
     <string name="notif_ask_title">Move %1$s here?</string>
     <string name="notif_ask_text">They’re on %1$s.</string>
     <string name="notif_action_move_here">Move here</string>
     <string name="notif_action_stop">Turn off</string>
+    <string name="notif_action_sound">Sound</string>
+
+    <string name="tile_sound">Sound</string>
+    <string name="tile_sound_limit">Limit %1$d%%</string>
+    <string name="tile_sound_no_limit">No limit</string>
+    <string name="tile_sound_call">On a call</string>
+
+    <string name="channel_calls">Music during calls</string>
+    <string name="channel_calls_desc">While you’re on a call: make the music quieter, pause it or put it back.</string>
+    <string name="notif_call_down_title">Music turned down for your call</string>
+    <string name="notif_call_muted_title">Music muted for your call</string>
+    <string name="notif_call_down_text">%1$d%%, was %2$d%%</string>
+    <string name="notif_call_paused_title">Music paused for your call</string>
+    <string name="notif_call_paused_text">It plays again when the call ends.</string>
+    <string name="notif_call_playing_title">Music is playing during your call</string>
+    <string name="notif_call_playing_text">At %1$d%%</string>
+    <string name="notif_action_quieter">Quieter</string>
+    <string name="notif_action_pause_music">Pause music</string>
+    <string name="notif_action_back_to">Back to %1$d%%</string>
+    <string name="notif_action_back_to_normal">Back to normal</string>
+
+    <string name="channel_moves">Moves</string>
+    <string name="channel_moves_desc">Shows a move you started from Quick Settings or a notification, and what to do if it fails.</string>
+    <string name="notif_moving_title">Moving %1$s here</string>
+    <string name="notif_moving_text">Asking the other device to let go…</string>
+    <string name="notif_failed_title">%1$s didn’t move</string>
+    <string name="notif_action_cancel">Cancel</string>
+    <string name="notif_action_try_again">Try again</string>
 </resources>

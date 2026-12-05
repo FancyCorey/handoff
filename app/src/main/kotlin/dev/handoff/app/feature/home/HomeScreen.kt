@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -177,8 +180,11 @@ fun HomeScreen(
     onMapDevice: () -> Unit,
     onPeers: () -> Unit,
     onSettings: () -> Unit,
+    showSound: Boolean = false,
+    onSoundShown: () -> Unit = {},
     vm: HomeViewModel = koinViewModel(),
 ) {
+    val listState = rememberLazyListState()
     val devices by vm.devices.collectAsStateWithLifecycle()
     val peers by vm.peers.collectAsStateWithLifecycle()
     val selfName by vm.selfName.collectAsStateWithLifecycle()
@@ -253,8 +259,17 @@ fun HomeScreen(
                 },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
+                // "All rules" in the quick sheet: the hub is the last thing in the list.
+                LaunchedEffect(showSound) {
+                    if (!showSound) return@LaunchedEffect
+                    snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+                    val hubItems = if (reachable) 3 else 4
+                    listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - hubItems).coerceAtLeast(0))
+                    onSoundShown()
+                }
                 LazyColumn(
                     Modifier.fillMaxSize().wrapContentWidth().widthIn(max = MAX_CONTENT_WIDTH),
+                    state = listState,
                     contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
                 ) {
                     if (otherCopy) {

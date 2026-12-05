@@ -23,6 +23,7 @@ import android.util.Log
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import dev.handoff.app.persistence.SettingsRepository
+import dev.handoff.app.service.Notifications
 import dev.handoff.app.runtime.HandoffActions
 import dev.handoff.app.runtime.HandoffRuntime
 import dev.handoff.core.audio.AudioCommand
@@ -30,6 +31,7 @@ import dev.handoff.core.audio.AudioEvent
 import dev.handoff.core.audio.AudioRuleEngine
 import dev.handoff.core.audio.AudioRules
 import dev.handoff.core.audio.AudioSnapshot
+import dev.handoff.core.audio.CallAdjustment
 import dev.handoff.core.audio.Volume
 import dev.handoff.core.handoff.TransferTrigger
 import dev.handoff.core.model.LogicalDeviceId
@@ -48,6 +50,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /** A paired Bluetooth device that plays sound, for the hub's "Each device" list. */
+/** A call going on now, and what Handoff changed for it. [media] is the music level it is heading to. */
+data class CallState(val inCall: Boolean = false, val adjustment: CallAdjustment = CallAdjustment(null, false), val media: Int = 0)
+
 data class PairedAudio(val address: String, val name: String, val kind: Kind, val connected: Boolean) {
     enum class Kind { CAR, HEADPHONES, SPEAKER, OTHER }
 }
@@ -66,6 +71,7 @@ class AudioHub(
     private val actions: HandoffActions,
     runtime: HandoffRuntime,
     private val scope: CoroutineScope,
+    private val notifications: Notifications,
 ) {
     private val app = context.applicationContext
     private val audio = app.getSystemService(AudioManager::class.java)
@@ -87,6 +93,14 @@ class AudioHub(
     /** The media volume now, as a percentage, while the hub is running. */
     val media: StateFlow<Int> = _media.asStateFlow()
 
+    private val _call = MutableStateFlow(CallState())
+
+    /** Whether a call is going on and what Handoff changed for it, for the quick sheet. */
+    val call: StateFlow<CallState> = _call.asStateFlow()
+
+    /** Whether the hub is running (it only acts while Handoff is). */
+    val running: Boolean get() = active
+
     init {
         // Events, volume changes and the connected list are all handled on the main thread.
         scope.launch(Dispatchers.Main) { for (e in events) handle(e) }
@@ -100,6 +114,14 @@ class AudioHub(
     fun setMedia(percent: Int) {
         val limit = AudioRuleEngine.mediaLimit(settings.settings.value.audioRules, connected.keys)
         apply(AudioCommand.SetMedia(minOf(percent, limit ?: 100), fade = false))
+    }
+
+    /**
+     * The person's choice for the music on this call: [AudioEvent.CallMusicQuieter],
+     * [AudioEvent.CallMusicPause] or [AudioEvent.CallMusicRestore]. Ignored when no call is going on.
+     */
+    fun onCallChoice(event: AudioEvent) {
+        events.trySend(event)
     }
 
     /** Paired devices that play sound (cars, headphones, speakers), connected ones first. */
@@ -219,6 +241,8 @@ class AudioHub(
         app.contentResolver.unregisterContentObserver(volumeObserver)
         runCatching { app.unregisterReceiver(bluetoothReceiver) }
         fade?.cancel()
+        _call.value = CallState()
+        notifications.cancelCallMusic()
     }
 
     // ---- deciding and doing ------------------------------------------------------------
@@ -227,9 +251,20 @@ class AudioHub(
         if (!active) return
         val rules = settings.settings.value.audioRules
         val now = AudioSnapshot(mediaPercent(), callPercent(), audio.isMusicActive, inCall, connected.keys.toSet())
-        engine.on(event, now, rules).forEach { command ->
+        val commands = engine.on(event, now, rules)
+        commands.forEach { command ->
             Log.i(TAG, "$event -> $command")
             apply(command)
+        }
+        // The level the music is heading to, even while a fade is still under way.
+        val media = commands.filterIsInstance<AudioCommand.SetMedia>().lastOrNull()?.percent ?: now.mediaPercent
+        val adjustment = engine.adjustment
+        _call.value = CallState(inCall, adjustment, media)
+        val musicOn = now.musicPlaying && AudioCommand.Pause !in commands || AudioCommand.Play in commands
+        if (inCall && (adjustment.changed || musicOn)) {
+            notifications.showCallMusic(media, adjustment.before, adjustment.paused)
+        } else {
+            notifications.cancelCallMusic()
         }
     }
 
@@ -247,7 +282,7 @@ class AudioHub(
         fade?.cancel()
         val stream = AudioManager.STREAM_MUSIC
         val max = audio.getStreamMaxVolume(stream)
-        val target = Volume.toStepAtMost(percent, max)
+        val target = step(percent, max)
         val from = audio.getStreamVolume(stream)
         if (!smooth || abs(target - from) <= 1) {
             setVolume(stream, percent)
@@ -267,7 +302,7 @@ class AudioHub(
     private fun setVolume(stream: Int, percent: Int) {
         val max = audio.getStreamMaxVolume(stream)
         val min = audio.getStreamMinVolume(stream)
-        val step = Volume.toStepAtMost(percent, max).coerceAtLeast(min)
+        val step = step(percent, max).coerceAtLeast(min)
         try {
             audio.setStreamVolume(stream, step, 0)
         } catch (e: SecurityException) {
@@ -275,6 +310,15 @@ class AudioHub(
             Log.w(TAG, "volume change refused: ${e.message}")
         }
         if (stream == AudioManager.STREAM_MUSIC) _media.value = Volume.toPercent(step, max)
+    }
+
+    /**
+     * The Android step for [percent]: never above it (a limit must hold), but never silent when the
+     * rule asked for some sound. Turning 33% down to a fifth is 6%, below the first of 15 steps.
+     */
+    private fun step(percent: Int, max: Int): Int {
+        val s = Volume.toStepAtMost(percent, max)
+        return if (s == 0 && percent > 0) 1 else s
     }
 
     private fun mediaKey(code: Int) {

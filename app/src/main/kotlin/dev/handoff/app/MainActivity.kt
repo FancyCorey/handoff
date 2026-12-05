@@ -2,6 +2,8 @@ package dev.handoff.app
 
 import dev.handoff.app.update.UpdateService
 import dev.handoff.core.text.HandoffTexts
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -39,6 +42,7 @@ import dev.handoff.bluetooth.AndroidBluetoothAudioController
 import dev.handoff.core.mesh.pairing.PairingManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
@@ -52,14 +56,30 @@ class MainActivity : ComponentActivity() {
     private val updates: UpdateService by inject()
     private val appScope: CoroutineScope by inject(named(HandoffService.APP_SCOPE))
 
+    /** Headphones a notification or the quick sheet asked to open, until the screen opens them. */
+    private val openRequest = MutableStateFlow<String?>(null)
+
+    /** The quick sheet's "All rules": Home, scrolled to the audio hub. */
+    private val soundRequest = MutableStateFlow(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) updates.onAppStart()
+        if (savedInstanceState == null) {
+            updates.onAppStart()
+            openRequest.value = intent?.getStringExtra(EXTRA_OPEN_DEVICE)
+            soundRequest.value = intent?.getBooleanExtra(EXTRA_OPEN_SOUND, false) == true
+        }
         lifecycleScope.launch {
             val initial = settings.current()
             setContent { HandoffTheme { App(startAtSetup = !initial.onboardingComplete) } }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(EXTRA_OPEN_DEVICE)?.let { openRequest.value = it }
+        if (intent.getBooleanExtra(EXTRA_OPEN_SOUND, false)) soundRequest.value = true
     }
 
     override fun onStart() {
@@ -84,6 +104,16 @@ class MainActivity : ComponentActivity() {
     private fun App(startAtSetup: Boolean) {
         val nav = rememberNavController()
         val pending by pairing.pendingApproval.collectAsStateWithLifecycle()
+        val open by openRequest.collectAsStateWithLifecycle()
+        val sound by soundRequest.collectAsStateWithLifecycle()
+        LaunchedEffect(sound) {
+            if (sound && !startAtSetup) nav.popBackStack(Routes.HOME, inclusive = false)
+        }
+        LaunchedEffect(open) {
+            val id = open ?: return@LaunchedEffect
+            if (!startAtSetup) nav.navigate(Routes.device(id)) { launchSingleTop = true }
+            openRequest.value = null
+        }
 
         NavHost(nav, startDestination = if (startAtSetup) Routes.SETUP else Routes.HOME) {
             composable(Routes.SETUP) {
@@ -98,6 +128,8 @@ class MainActivity : ComponentActivity() {
                     onMapDevice = { nav.navigate(Routes.MAP) },
                     onPeers = { nav.navigate(Routes.PEERS) },
                     onSettings = { nav.navigate(Routes.SETTINGS) },
+                    showSound = sound,
+                    onSoundShown = { soundRequest.value = false },
                 )
             }
             composable(
@@ -171,8 +203,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
-        const val UI_HOLDER = "ui"
+    companion object {
+        private const val UI_HOLDER = "ui"
+        private const val EXTRA_OPEN_DEVICE = "openDevice"
+        private const val EXTRA_OPEN_SOUND = "openSound"
+
+        /** Opens Handoff on these headphones' details. */
+        fun openDevice(context: Context, logicalId: String): Intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(EXTRA_OPEN_DEVICE, logicalId)
+
+        /** Opens Handoff on Home, scrolled to the audio hub. */
+        fun openSound(context: Context): Intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(EXTRA_OPEN_SOUND, true)
     }
 }
 

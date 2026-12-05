@@ -13,6 +13,20 @@ sealed interface AudioEvent {
 
     /** The rules were edited, or the hub just started: apply limits to how things are now. */
     data object RulesChanged : AudioEvent
+
+    /** On a call, the person asked for the music to be quieter (from the notification or the quick sheet). */
+    data object CallMusicQuieter : AudioEvent
+
+    /** On a call, the person asked to pause the music until the call ends. */
+    data object CallMusicPause : AudioEvent
+
+    /** On a call, the person asked for the music as it was before the call. */
+    data object CallMusicRestore : AudioEvent
+}
+
+/** What Handoff has changed for the call in progress, to show and undo. */
+data class CallAdjustment(val before: Int?, val paused: Boolean) {
+    val changed: Boolean get() = before != null || paused
 }
 
 /** How things are when an event arrives. */
@@ -47,6 +61,9 @@ class AudioRuleEngine {
 
     /** Handoff paused the music for a call, so it plays it again afterwards. */
     private var pausedForCall = false
+
+    /** What Handoff has changed for the call in progress; nothing when no call is going on. */
+    val adjustment: CallAdjustment get() = CallAdjustment(beforeCall, pausedForCall)
 
     fun on(event: AudioEvent, now: AudioSnapshot, rules: AudioRules): List<AudioCommand> {
         val out = mutableListOf<AudioCommand>()
@@ -102,6 +119,25 @@ class AudioRuleEngine {
             is AudioEvent.CallVolumeChanged -> {
                 rules.callLimit?.let { if (event.percent > it) out += AudioCommand.SetCall(it) }
             }
+            AudioEvent.CallMusicQuieter -> if (now.inCall) {
+                if (beforeCall == null) beforeCall = now.mediaPercent
+                // Half as loud each time, then silent: a few taps reach any level.
+                val down = if (now.mediaPercent <= QUIET_FLOOR) 0 else now.mediaPercent / 2
+                if (down < now.mediaPercent) out += AudioCommand.SetMedia(down, fade = false)
+            }
+            AudioEvent.CallMusicPause -> if (now.inCall && now.musicPlaying && !pausedForCall) {
+                pausedForCall = true
+                out += AudioCommand.Pause
+            }
+            AudioEvent.CallMusicRestore -> if (now.inCall) {
+                beforeCall?.let { before ->
+                    val target = minOf(before, limit ?: 100)
+                    if (target != now.mediaPercent) out += AudioCommand.SetMedia(target, rules.smoothChanges)
+                }
+                beforeCall = null
+                if (pausedForCall) out += AudioCommand.Play
+                pausedForCall = false
+            }
             AudioEvent.RulesChanged -> {
                 if (limit != null && now.mediaPercent > limit) out += AudioCommand.SetMedia(limit, rules.smoothChanges)
                 rules.callLimit?.let { if (now.inCall && now.callPercent > it) out += AudioCommand.SetCall(it) }
@@ -111,6 +147,9 @@ class AudioRuleEngine {
     }
 
     companion object {
+        /** At or below this, "Quieter" mutes the music instead of halving it (a phone's lowest step is often 7%). */
+        const val QUIET_FLOOR = 10
+
         /** The lowest of the general limit and the limits of every device connected now. */
         fun mediaLimit(rules: AudioRules, connected: Set<String>): Int? =
             (listOfNotNull(rules.mediaLimit) + connected.mapNotNull { rules.forDevice(it)?.limit }).minOrNull()

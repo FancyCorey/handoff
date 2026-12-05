@@ -140,4 +140,38 @@ class AudioRuleEngineTest {
         assertEquals(8, Volume.toStepAtMost(Volume.toPercent(8, 15), 15))
         assertEquals(0, Volume.toStepAtMost(0, 15))
     }
+
+    @Test
+    fun `quieter on a call halves the music, then mutes it, and the call end puts it back`() {
+        val e = AudioRuleEngine()
+        val rules = AudioRules(duringCalls = CallMusic.LEAVE)
+        e.on(AudioEvent.CallStarted, now(media = 60, inCall = true), rules)
+        assertEquals(listOf(AudioCommand.SetMedia(30, fade = false)), e.on(AudioEvent.CallMusicQuieter, now(media = 60, inCall = true), rules))
+        assertEquals(listOf(AudioCommand.SetMedia(0, fade = false)), e.on(AudioEvent.CallMusicQuieter, now(media = 6, inCall = true), rules))
+        assertEquals(CallAdjustment(before = 60, paused = false), e.adjustment)
+        assertEquals(listOf(AudioCommand.SetMedia(60, fade = true)), e.on(AudioEvent.CallEnded, now(media = 0), rules))
+        assertEquals(false, e.adjustment.changed)
+    }
+
+    @Test
+    fun `quieter and pause do nothing without a call`() {
+        val e = AudioRuleEngine()
+        assertEquals(emptyList<AudioCommand>(), e.on(AudioEvent.CallMusicQuieter, now(media = 60), AudioRules()))
+        assertEquals(emptyList<AudioCommand>(), e.on(AudioEvent.CallMusicPause, now(playing = true), AudioRules()))
+    }
+
+    @Test
+    fun `pause on a call plays again after it, and back to normal undoes everything now`() {
+        val e = AudioRuleEngine()
+        val rules = AudioRules(duringCalls = CallMusic.TURN_DOWN, callMusicLevel = 20, mediaLimit = 50)
+        e.on(AudioEvent.CallStarted, now(media = 60, inCall = true), rules)
+        assertEquals(listOf(AudioCommand.Pause), e.on(AudioEvent.CallMusicPause, now(media = 12, playing = true, inCall = true), rules))
+        assertEquals(CallAdjustment(before = 60, paused = true), e.adjustment)
+        // Back to normal: never above the limit, and the music plays again.
+        assertEquals(
+            listOf(AudioCommand.SetMedia(50, fade = true), AudioCommand.Play),
+            e.on(AudioEvent.CallMusicRestore, now(media = 12, playing = false, inCall = true), rules),
+        )
+        assertEquals(emptyList<AudioCommand>(), e.on(AudioEvent.CallEnded, now(media = 50), rules))
+    }
 }

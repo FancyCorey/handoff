@@ -71,6 +71,26 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
+        <!-- The quick sound sheet, over the shade or any app. Its own task, so closing it returns there. -->
+        <activity
+            android:name=".QuickSoundActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="dev.handoff.quicksound"
+            android:theme="@style/Theme.Handoff.Sheet" />
+
+        <service
+            android:name=".tile.SoundTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_sound_tile"
+            android:label="@string/tile_sound"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".tile.MoveHereTileService"
             android:exported="true"

@@ -322,7 +322,7 @@ private fun kindIcon(kind: PairedAudio.Kind): ImageVector = when (kind) {
  * the ceiling as a mark and stops the thumb there. [relative] labels a share of the volume before.
  */
 @Composable
-private fun PercentSlider(
+internal fun PercentSlider(
     label: String,
     value: Int,
     onDone: (Int) -> Unit,
@@ -365,7 +365,7 @@ private fun PercentSlider(
 }
 
 @Composable
-private fun SwitchRow(title: String, line: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, line: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -385,7 +385,7 @@ private fun SwitchRow(title: String, line: String?, checked: Boolean, onChange: 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> Chips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> Chips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (value, text) ->
             val on = value == selected
@@ -413,10 +413,10 @@ private fun Label(text: String) {
 }
 
 @Composable
-private fun Divider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+internal fun Divider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
-private const val DEFAULT_LIMIT = 80
+internal const val DEFAULT_LIMIT = 80
 private const val DEFAULT_CALL_LIMIT = 70
 private const val DEFAULT_CONNECT = 60
-private const val MIN_LIMIT = 10
+internal const val MIN_LIMIT = 10
 private const val SHOWN_DEVICES = 4
