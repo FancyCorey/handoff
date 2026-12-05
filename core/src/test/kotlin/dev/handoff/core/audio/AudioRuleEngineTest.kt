@@ -131,4 +131,13 @@ class AudioRuleEngineTest {
         assertEquals(9, Volume.toStep(60, 15))
         assertEquals(60, Volume.toPercent(9, 15))
     }
+
+    @Test
+    fun `a limit between two steps lands on the lower one`() {
+        assertEquals(7, Volume.toStepAtMost(50, 15)) // 8 steps would read 53%, over the limit
+        assertEquals(9, Volume.toStepAtMost(60, 15))
+        assertEquals(5, Volume.toStepAtMost(Volume.toPercent(5, 15), 15)) // a volume read back stays put
+        assertEquals(8, Volume.toStepAtMost(Volume.toPercent(8, 15), 15))
+        assertEquals(0, Volume.toStepAtMost(0, 15))
+    }
 }

@@ -84,4 +84,13 @@ object Volume {
     /** The nearest of the device's [steps] (0..max) to [percent], and back. */
     fun toStep(percent: Int, max: Int): Int = (percent.coerceIn(0, 100) * max / 100.0).roundToInt().coerceIn(0, max)
     fun toPercent(step: Int, max: Int): Int = if (max <= 0) 0 else (step * 100.0 / max).roundToInt()
+
+    /**
+     * The nearest step that doesn't read as more than [percent]. Limits fall between steps (50% of
+     * 15 steps is 7.5), and rounding up would land just over the limit and trip it again.
+     */
+    fun toStepAtMost(percent: Int, max: Int): Int {
+        val step = toStep(percent, max)
+        return if (step > 0 && toPercent(step, max) > percent) step - 1 else step
+    }
 }

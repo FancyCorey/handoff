@@ -247,7 +247,7 @@ class AudioHub(
         fade?.cancel()
         val stream = AudioManager.STREAM_MUSIC
         val max = audio.getStreamMaxVolume(stream)
-        val target = Volume.toStep(percent, max)
+        val target = Volume.toStepAtMost(percent, max)
         val from = audio.getStreamVolume(stream)
         if (!smooth || abs(target - from) <= 1) {
             setVolume(stream, percent)
@@ -267,7 +267,7 @@ class AudioHub(
     private fun setVolume(stream: Int, percent: Int) {
         val max = audio.getStreamMaxVolume(stream)
         val min = audio.getStreamMinVolume(stream)
-        val step = Volume.toStep(percent, max).coerceAtLeast(min)
+        val step = Volume.toStepAtMost(percent, max).coerceAtLeast(min)
         try {
             audio.setStreamVolume(stream, step, 0)
         } catch (e: SecurityException) {
