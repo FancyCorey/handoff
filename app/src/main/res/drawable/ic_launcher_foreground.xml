@@ -6,29 +6,29 @@
     android:viewportWidth="108.00"
     android:viewportHeight="108.00">
     <group android:translateX="-0.00" android:translateY="-0.00">
-        <group android:pivotX="54.00" android:pivotY="55.50" android:scaleX="0.66" android:scaleY="0.66">
+        <group android:pivotX="54.00" android:pivotY="55.50" android:scaleX="0.84" android:scaleY="0.84">
             <path
                 android:pathData="M28.00,61.50 A22.00,22.00 0 0 1 52.50,39.64"
-                android:strokeWidth="8.00"
+                android:strokeWidth="9.00"
                 android:strokeLineCap="round"
-                android:strokeColor="#FFA5B4FC" />
+                android:strokeColor="#FF9ED2DE" />
             <path
-                android:fillColor="#FFA5B4FC"
-                android:pathData="M28.00,57.50 a6.00,6.00 0 0 1 6.00,6.00 v8.00 a6.00,6.00 0 0 1 -12.00,0 v-8.00 a6.00,6.00 0 0 1 6.00,-6.00 z" />
+                android:fillColor="#FF9ED2DE"
+                android:pathData="M28.00,57.50 a6.75,6.75 0 0 1 6.75,6.75 v6.50 a6.75,6.75 0 0 1 -13.50,0 v-6.50 a6.75,6.75 0 0 1 6.75,-6.75 z" />
             <path
-                android:fillColor="#FFA5B4FC"
-                android:strokeColor="#FFA5B4FC"
-                android:strokeWidth="4.50"
+                android:fillColor="#FF9ED2DE"
+                android:strokeColor="#FF9ED2DE"
+                android:strokeWidth="5.00"
                 android:strokeLineJoin="round"
                 android:pathData="M59.96,38.76 L49.15,49.13 L50.09,39.44 L47.82,29.98 Z" />
             <path
-                android:pathData="M69.66,36.84 A22.00,22.00 0 0 1 80.00,55.50"
-                android:strokeWidth="8.00"
+                android:pathData="M69.66,42.84 A22.00,22.00 0 0 1 80.00,61.50"
+                android:strokeWidth="9.00"
                 android:strokeLineCap="round"
                 android:strokeColor="#FFFFFFFF" />
             <path
                 android:fillColor="#FFFFFFFF"
-                android:pathData="M80.00,51.50 a6.00,6.00 0 0 1 6.00,6.00 v8.00 a6.00,6.00 0 0 1 -12.00,0 v-8.00 a6.00,6.00 0 0 1 6.00,-6.00 z" />
+                android:pathData="M80.00,57.50 a6.75,6.75 0 0 1 6.75,6.75 v6.50 a6.75,6.75 0 0 1 -13.50,0 v-6.50 a6.75,6.75 0 0 1 6.75,-6.75 z" />
         </group>
     </group>
 </vector>

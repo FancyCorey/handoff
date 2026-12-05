@@ -11,8 +11,8 @@
                 android:type="linear"
                 android:startX="0" android:startY="0"
                 android:endX="0" android:endY="108"
-                android:startColor="#FF4F46E5"
-                android:endColor="#FF312E81" />
+                android:startColor="#FF2B6676"
+                android:endColor="#FF173C46" />
         </aapt:attr>
     </path>
 </vector>

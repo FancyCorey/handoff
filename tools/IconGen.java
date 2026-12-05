@@ -26,8 +26,8 @@ import javax.imageio.ImageIO;
  * the SVG master, the Android vector drawables, the PNG and ICO files and the Play Store icon.
  *
  * The mark: a pair of headphones whose left half is an arrow. It rises from the left earcup and
- * curves over towards the right half, which sits one step up and over: the sound being handed
- * from one device to the other. Lavender is where it comes from, white is where it goes.
+ * curves over towards the right half, level with it: the sound being handed from one device to
+ * the other. Light teal is where it comes from, white is where it goes.
  *
  * Geometry lives in the 108x108 Android adaptive-icon grid. Angles are measured clockwise on
  * screen from 3 o'clock, so 180 is the left of a circle and 270 its top.
@@ -36,23 +36,26 @@ import javax.imageio.ImageIO;
  */
 public class IconGen {
     // Colours
-    static final Color TOP = new Color(0x4F, 0x46, 0xE5);      // indigo
-    static final Color BOTTOM = new Color(0x31, 0x2E, 0x81);   // deep indigo
-    static final Color FROM = new Color(0xA5, 0xB4, 0xFC);     // lavender: where the sound comes from
+    static final Color TOP = new Color(0x2B, 0x66, 0x76);      // teal
+    static final Color BOTTOM = new Color(0x17, 0x3C, 0x46);   // deep teal
+    static final Color FROM = new Color(0x9E, 0xD2, 0xDE);     // light teal: where the sound comes from
     static final Color TO = Color.WHITE;                       // where it goes
 
     // Geometry (108 grid)
-    static final double SW = 8;                 // line weight
+    static final double SW = 9;                 // line weight
     static final double R = 22;                 // headband radius
     static final double[] C1 = {50, 61.5};      // left half's circle
-    static final double[] C2 = {58, 55.5};      // right half's circle: one step up and over
+    static final double[] C2 = {58, 61.5};      // right half's circle: over, level with the left
     static final double TIP = 296;              // where the arrow's tip lands on the left circle
-    static final double HEAD_LEN = 11.5, HEAD_HALF = 9.6, NOTCH = 0.14, HEAD_ROUND = 4.5;
+    static final double HEAD_LEN = 11.5, HEAD_HALF = 9.6, NOTCH = 0.14, HEAD_ROUND = 5;
     static final double RIGHT_START = 302;      // where the right half's band begins
     static final double CUP_W = SW * 1.5, CUP_H = 20;
 
     /** Optical centre of the drawing, used to centre scaling and crops (tile, mono mark). */
     static final double CX = 54, CY = 55.5;
+
+    /** Glyph size in the rounded-square icon, and in the launcher's adaptive foreground (66 dp safe zone). */
+    static final double ICON_SCALE = 1.12, LAUNCHER_SCALE = 0.84;
 
     public static void main(String[] args) throws Exception {
         Geometry g = new Geometry();
@@ -60,20 +63,20 @@ public class IconGen {
         write("docs/brand/handoff-mark.svg", svgMark(g));
         String res = "app/src/main/res/drawable/";
         write(res + "ic_launcher_background.xml", vectorBackground());
-        write(res + "ic_launcher_foreground.xml", vector(g, 108, 0, 0, 108, 0.66, hex(FROM), hex(TO), false));
-        write(res + "ic_launcher_monochrome.xml", vector(g, 108, 0, 0, 108, 0.66, "#FFFFFFFF", "#FFFFFFFF", false));
-        write(res + "ic_logo.xml", vector(g, 48, 0, 0, 108, 1.0, hex(FROM), hex(TO), true));
+        write(res + "ic_launcher_foreground.xml", vector(g, 108, 0, 0, 108, LAUNCHER_SCALE, hex(FROM), hex(TO), false));
+        write(res + "ic_launcher_monochrome.xml", vector(g, 108, 0, 0, 108, LAUNCHER_SCALE, "#FFFFFFFF", "#FFFFFFFF", false));
+        write(res + "ic_logo.xml", vector(g, 48, 0, 0, 108, ICON_SCALE, hex(FROM), hex(TO), true));
         write(res + "ic_mark.xml", vector(g, 48, CX - 34, CY - 34, 68, 1.0, hex(FROM), hex(TO), false));
         write(res + "ic_tile.xml", vector(g, 24, CX - 34, CY - 34, 68, 1.0, "#FFFFFFFF", "#FFFFFFFF", false));
 
         new File("desktop/src/main/resources").mkdirs();
-        ImageIO.write(render(g, 512, 512 * 0.22, 1.0), "png", new File("docs/brand/handoff-logo-512.png"));
-        ImageIO.write(render(g, 512, 0, 1.12), "png", new File("docs/brand/handoff-play-icon-512.png"));
-        ImageIO.write(render(g, 256, 256 * 0.22, 1.0), "png", new File("desktop/src/main/resources/handoff.png"));
-        ImageIO.write(render(g, 64, 64 * 0.22, 1.08), "png", new File("desktop/src/main/resources/tray.png"));
+        ImageIO.write(render(g, 512, 512 * 0.22, ICON_SCALE), "png", new File("docs/brand/handoff-logo-512.png"));
+        ImageIO.write(render(g, 512, 0, ICON_SCALE), "png", new File("docs/brand/handoff-play-icon-512.png"));
+        ImageIO.write(render(g, 256, 256 * 0.22, ICON_SCALE), "png", new File("desktop/src/main/resources/handoff.png"));
+        ImageIO.write(render(g, 64, 64 * 0.22, ICON_SCALE), "png", new File("desktop/src/main/resources/tray.png"));
         ImageIO.write(renderMark(g, 128), "png", new File("desktop/src/main/resources/handoff-mark.png"));
         List<BufferedImage> sizes = new ArrayList<>();
-        for (int s : new int[] {16, 20, 24, 32, 40, 48, 64, 128, 256}) sizes.add(render(g, s, s * 0.22, s <= 24 ? 1.08 : 1.0));
+        for (int s : new int[] {16, 20, 24, 32, 40, 48, 64, 128, 256}) sizes.add(render(g, s, s * 0.22, ICON_SCALE));
         writeIco(sizes, new File("desktop/src/main/resources/handoff.ico"));
         System.out.println("logo files written");
     }
@@ -144,7 +147,8 @@ public class IconGen {
             + "      <stop offset=\"0\" stop-color=\"" + css(TOP) + "\"/>\n      <stop offset=\"1\" stop-color=\"" + css(BOTTOM) + "\"/>\n"
             + "    </linearGradient>\n  </defs>\n"
             + "  <rect width=\"108\" height=\"108\" rx=\"24\" fill=\"url(#bg)\"/>\n"
-            + "  <g>\n" + svgGlyph(g, css(FROM), css(TO)) + "  </g>\n</svg>\n";
+            + "  <g transform=\"translate(" + n(CX) + " " + n(CY) + ") scale(" + n(ICON_SCALE) + ") translate(" + n(-CX) + " " + n(-CY) + ")\">\n"
+            + svgGlyph(g, css(FROM), css(TO)) + "  </g>\n</svg>\n";
     }
 
     static String svgMark(Geometry g) {

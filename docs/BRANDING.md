@@ -2,20 +2,20 @@
 
 ## The logo
 
-<img src="brand/handoff-logo-512.png" width="96" alt="The Handoff logo: headphones whose left half is a lavender arrow curving over to the white right half, on indigo">
+<img src="brand/handoff-logo-512.png" width="96" alt="The Handoff logo: headphones whose left half is a light-teal arrow curving over to the white right half, on teal">
 
-A pair of headphones whose left half is an **arrow**. It rises from the left earcup and curves over towards the right half, which sits one step up and over: the sound being handed from one device to the other. Lavender is where the sound comes from, white is where it goes.
+A pair of headphones whose left half is an **arrow**. It rises from the left earcup and curves over towards the right half, level with it: the sound being handed from one device to the other. Light teal is where the sound comes from, white is where it goes.
 
 | | |
 |---|---|
-| Background | Indigo gradient, `#4F46E5` → `#312E81` (top to bottom) |
-| From (arrow half) | Lavender `#A5B4FC` |
+| Background | Teal gradient, `#2B6676` → `#173C46` (top to bottom) |
+| From (arrow half) | Light teal `#9ED2DE` |
 | To | White `#FFFFFF` |
-| Construction | One line weight (8 of 108) with round ends; both halves on circles of radius 22, the right one offset by (+8, −6). The arrowhead follows the curve where the line enters it, with softly rounded, slightly swept-back corners. |
+| Construction | One line weight (9 of 108) with round ends; both halves on circles of radius 22, the right one offset by (+8, 0) so the ear cups are level. Drawn at 112% in the rounded-square icon and 84% in the Android adaptive foreground (inside the 66 dp safe zone). The arrowhead follows the curve where the line enters it, with softly rounded, slightly swept-back corners. |
 
-The app's colours follow the logo: indigo for primary actions and the header, lavender-tinted containers.
+The app's colours follow the logo: teal for primary actions and the header, light-teal containers, and yellow only for where the headphones are.
 
-It replaced the earlier marks (headphones with a small yellow arrow, then an H with a wave crossbar) in Handoff 0.6.3.
+It replaced the earlier marks (headphones with a small yellow arrow, then an H with a wave crossbar) in Handoff 0.6.3. The 2026 redesign kept the drawing and refined it: teal colours, level ear cups, slightly heavier lines, and a larger glyph so it no longer looks small beside other apps. The refinement rounds are in `logos/` and `docs/design/redesign/`.
 
 ### Generated, not drawn by hand
 
