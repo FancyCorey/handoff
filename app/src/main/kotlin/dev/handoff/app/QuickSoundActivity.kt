@@ -202,7 +202,7 @@ class QuickSoundActivity : ComponentActivity() {
                     PercentSlider("Music", media, live = true, limit = limit, onDone = hub::setMedia)
                 }
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!call.adjustment.paused) {
+                    if (call.musicPlaying && !call.adjustment.paused) {
                         OutlinedButton(onClick = { hub.onCallChoice(AudioEvent.CallMusicPause) }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Icon(Icons.Filled.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))

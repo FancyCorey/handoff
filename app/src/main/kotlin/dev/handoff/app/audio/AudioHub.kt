@@ -51,7 +51,13 @@ import kotlin.math.abs
 
 /** A paired Bluetooth device that plays sound, for the hub's "Each device" list. */
 /** A call going on now, and what Handoff changed for it. [media] is the music level it is heading to. */
-data class CallState(val inCall: Boolean = false, val adjustment: CallAdjustment = CallAdjustment(null, false), val media: Int = 0)
+data class CallState(
+    val inCall: Boolean = false,
+    val adjustment: CallAdjustment = CallAdjustment(null, false),
+    val media: Int = 0,
+    /** Music is playing now (or Handoff just asked it to), so "Pause music" means something. */
+    val musicPlaying: Boolean = false,
+)
 
 data class PairedAudio(val address: String, val name: String, val kind: Kind, val connected: Boolean) {
     enum class Kind { CAR, HEADPHONES, SPEAKER, OTHER }
@@ -254,15 +260,15 @@ class AudioHub(
         val commands = engine.on(event, now, rules)
         commands.forEach { command ->
             Log.i(TAG, "$event -> $command")
-            apply(command)
+            if (command == AudioCommand.Play && event is AudioEvent.DeviceConnected) playWhenRouted() else apply(command)
         }
         // The level the music is heading to, even while a fade is still under way.
         val media = commands.filterIsInstance<AudioCommand.SetMedia>().lastOrNull()?.percent ?: now.mediaPercent
         val adjustment = engine.adjustment
-        _call.value = CallState(inCall, adjustment, media)
         val musicOn = now.musicPlaying && AudioCommand.Pause !in commands || AudioCommand.Play in commands
+        _call.value = CallState(inCall, adjustment, media, musicOn)
         if (inCall && (adjustment.changed || musicOn)) {
-            notifications.showCallMusic(media, adjustment.before, adjustment.paused)
+            notifications.showCallMusic(media, adjustment.before, adjustment.paused, musicOn)
         } else {
             notifications.cancelCallMusic()
         }
@@ -321,6 +327,21 @@ class AudioHub(
         return if (s == 0 && percent > 0) 1 else s
     }
 
+    /**
+     * Play for a device that just connected. Android is still moving the sound to it for about a
+     * second, and a play key sent meanwhile is dropped (seen with a car on the emulator). So wait,
+     * press play, and press it once more if nothing started.
+     */
+    private fun playWhenRouted() {
+        scope.launch(Dispatchers.Main) {
+            repeat(PLAY_ATTEMPTS) {
+                delay(ROUTE_SETTLE_MS)
+                if (!active || inCall || audio.isMusicActive) return@launch
+                mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
+            }
+        }
+    }
+
     private fun mediaKey(code: Int) {
         val t = SystemClock.uptimeMillis()
         audio.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0))
@@ -341,6 +362,8 @@ class AudioHub(
     private companion object {
         const val TAG = "AudioHub"
         const val FADE_MS = 1_000L
+        const val ROUTE_SETTLE_MS = 1_500L
+        const val PLAY_ATTEMPTS = 2
         val BLUETOOTH_OUTPUTS = setOf(
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
             AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER,

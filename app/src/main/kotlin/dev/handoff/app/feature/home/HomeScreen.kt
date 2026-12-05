@@ -22,6 +22,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.LazyListScope
+import dev.handoff.app.ui.MAX_WIDE_WIDTH
+import dev.handoff.app.ui.TWO_COLUMNS_FROM
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.snapshotFlow
@@ -243,116 +247,142 @@ fun HomeScreen(
         }
     }
 
+    // Where the headphones are and the devices: the first column, or the top of the one list.
+    fun LazyListScope.moveItems() {
+        if (otherCopy) {
+            item {
+                Notice("An old copy of Handoff is installed", "It can confuse your other devices.", "Remove it", warning = true) {
+                    OtherCopies.openTestBuildInfo(context)
+                }
+            }
+        }
+        if (bluetoothOff) {
+            item {
+                Notice(HandoffTexts.BLUETOOTH_OFF, HandoffTexts.BLUETOOTH_OFF_HELP, HandoffTexts.TURN_ON, warning = true) {
+                    SystemScreens.turnOnBluetooth(context)
+                }
+            }
+        }
+        networkProblem?.let { problem ->
+            item {
+                when (problem) {
+                    NetworkProblem.NotOnWifi -> Notice(problem.title, problem.help, HandoffTexts.WIFI_SETTINGS, warning = true) {
+                        SystemScreens.wifiSettings(context)
+                    }
+                    is NetworkProblem.OtherWifi -> Notice(problem.title, problem.help, "Hotspot settings", warning = true) {
+                        SystemScreens.hotspot(context)
+                    }
+                }
+            }
+        }
+        update?.let {
+            item { Notice("Update available", null, "Update", onClick = onSettings) }
+        }
+
+        item {
+            SectionHeader("Your headphones") {
+                if (devices.isNotEmpty()) SectionAction("Add", onMapDevice)
+            }
+        }
+        if (devices.isEmpty()) {
+            item { AddHeadphones(onMapDevice) }
+        }
+        items(ordered, key = { it.device.logicalId.value }) { o ->
+            stages[o.device.logicalId]?.let { stage ->
+                HeadsetCard(
+                    explain = { failed ->
+                        NetworkCheck.explain(failed, peers.firstOrNull { it.peer.peerId == o.transfer?.ownerPeer }, onNetwork, nearbyOn)
+                    },
+                    o, stage,
+                    onAct = { act(o, it) },
+                    onFix = { fix(o, it) },
+                    onOpen = { if (o.transferRunning) onOpenTransfer(o.device.logicalId.value) else onOpenDevice(o.device.logicalId.value) },
+                    onDetails = { onOpenTransfer(o.device.logicalId.value) },
+                )
+            }
+        }
+
+        item {
+            SectionHeader("Your devices") {
+                if (peers.isNotEmpty()) SectionAction("Link a device", onPeers)
+            }
+        }
+        item { DeviceList(selfName, ThisDevice.platform(context), peers, onPeers) }
+        if (networkProblem == null && peers.isNotEmpty() && peers.none { it.online }) {
+            item {
+                Notice(HandoffTexts.DIRECT_TITLE, HandoffTexts.DIRECT_HELP, "Hotspot settings") { SystemScreens.hotspot(context) }
+            }
+        }
+
+    }
+
+    // This device's sound: the second column, or the end of the one list.
+    fun LazyListScope.hubItems() {
+        // The audio hub: everything about this device's sound, below the rest.
+        audioHub(
+            rules = rules,
+            media = media,
+            reachable = reachable,
+            paired = paired,
+            headphones = devices.map { HubHeadphones(it.device.logicalId.value, it.device.displayName, it.device.localDeviceId?.address) },
+            onTurnOnReachable = { vm.turnOnReachable(context.applicationContext) },
+            onMedia = vm::setMedia,
+            onRules = { change -> vm.updateRules(change); paired = vm.pairedAudio() },
+        )
+    }
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize()) {
-            BrandHeader(title = "Handoff", subtitle = selfName) {
-                IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = Color.White) }
-            }
-            PullToRefreshBox(
-                isRefreshing = refreshing,
-                onRefresh = {
-                    scope.launch {
-                        refreshing = true
-                        vm.refresh()
-                        refreshing = false
-                    }
-                },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) {
-                // "All rules" in the quick sheet: the hub is the last thing in the list.
-                LaunchedEffect(showSound) {
-                    if (!showSound) return@LaunchedEffect
-                    snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
-                    val hubItems = if (reachable) 3 else 4
-                    listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - hubItems).coerceAtLeast(0))
-                    onSoundShown()
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= TWO_COLUMNS_FROM
+            Column(Modifier.fillMaxSize()) {
+                BrandHeader(title = "Handoff", subtitle = selfName, maxWidth = if (wide) MAX_WIDE_WIDTH else MAX_CONTENT_WIDTH) {
+                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = Color.White) }
                 }
-                LazyColumn(
-                    Modifier.fillMaxSize().wrapContentWidth().widthIn(max = MAX_CONTENT_WIDTH),
-                    state = listState,
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
+                PullToRefreshBox(
+                    isRefreshing = refreshing,
+                    onRefresh = {
+                        scope.launch {
+                            refreshing = true
+                            vm.refresh()
+                            refreshing = false
+                        }
+                    },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                 ) {
-                    if (otherCopy) {
-                        item {
-                            Notice("An old copy of Handoff is installed", "It can confuse your other devices.", "Remove it", warning = true) {
-                                OtherCopies.openTestBuildInfo(context)
-                            }
+                    // "All rules" in the quick sheet: the hub is the last thing in the one list,
+                    // and already in view as the second column.
+                    LaunchedEffect(showSound, wide) {
+                        if (!showSound) return@LaunchedEffect
+                        if (!wide) {
+                            snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+                            val hubItems = if (reachable) 3 else 4
+                            listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - hubItems).coerceAtLeast(0))
+                        }
+                        onSoundShown()
+                    }
+                    val padding = PaddingValues(top = 6.dp, bottom = 24.dp)
+                    if (wide) {
+                        // Two columns, each scrolling on its own: the headphones stay in view while
+                        // the sound is adjusted. Their edges line up with the header's.
+                        Row(Modifier.fillMaxSize().wrapContentWidth().widthIn(max = MAX_WIDE_WIDTH)) {
+                            LazyColumn(Modifier.weight(1f).fillMaxSize(), state = listState, contentPadding = padding) { moveItems() }
+                            LazyColumn(Modifier.weight(1f).fillMaxSize(), contentPadding = padding) { hubItems() }
+                        }
+                    } else {
+                        LazyColumn(
+                            Modifier.fillMaxSize().wrapContentWidth().widthIn(max = MAX_CONTENT_WIDTH),
+                            state = listState,
+                            contentPadding = padding,
+                        ) {
+                            moveItems()
+                            hubItems()
                         }
                     }
-                    if (bluetoothOff) {
-                        item {
-                            Notice(HandoffTexts.BLUETOOTH_OFF, HandoffTexts.BLUETOOTH_OFF_HELP, HandoffTexts.TURN_ON, warning = true) {
-                                SystemScreens.turnOnBluetooth(context)
-                            }
-                        }
-                    }
-                    networkProblem?.let { problem ->
-                        item {
-                            when (problem) {
-                                NetworkProblem.NotOnWifi -> Notice(problem.title, problem.help, HandoffTexts.WIFI_SETTINGS, warning = true) {
-                                    SystemScreens.wifiSettings(context)
-                                }
-                                is NetworkProblem.OtherWifi -> Notice(problem.title, problem.help, "Hotspot settings", warning = true) {
-                                    SystemScreens.hotspot(context)
-                                }
-                            }
-                        }
-                    }
-                    update?.let {
-                        item { Notice("Update available", null, "Update", onClick = onSettings) }
-                    }
-
-                    item {
-                        SectionHeader("Your headphones") {
-                            if (devices.isNotEmpty()) SectionAction("Add", onMapDevice)
-                        }
-                    }
-                    if (devices.isEmpty()) {
-                        item { AddHeadphones(onMapDevice) }
-                    }
-                    items(ordered, key = { it.device.logicalId.value }) { o ->
-                        stages[o.device.logicalId]?.let { stage ->
-                            HeadsetCard(
-                                explain = { failed ->
-                                    NetworkCheck.explain(failed, peers.firstOrNull { it.peer.peerId == o.transfer?.ownerPeer }, onNetwork, nearbyOn)
-                                },
-                                o, stage,
-                                onAct = { act(o, it) },
-                                onFix = { fix(o, it) },
-                                onOpen = { if (o.transferRunning) onOpenTransfer(o.device.logicalId.value) else onOpenDevice(o.device.logicalId.value) },
-                                onDetails = { onOpenTransfer(o.device.logicalId.value) },
-                            )
-                        }
-                    }
-
-                    item {
-                        SectionHeader("Your devices") {
-                            if (peers.isNotEmpty()) SectionAction("Link a device", onPeers)
-                        }
-                    }
-                    item { DeviceList(selfName, ThisDevice.platform(context), peers, onPeers) }
-                    if (networkProblem == null && peers.isNotEmpty() && peers.none { it.online }) {
-                        item {
-                            Notice(HandoffTexts.DIRECT_TITLE, HandoffTexts.DIRECT_HELP, "Hotspot settings") { SystemScreens.hotspot(context) }
-                        }
-                    }
-
-                    // The audio hub: everything about this device's sound, below the rest.
-                    audioHub(
-                        rules = rules,
-                        media = media,
-                        reachable = reachable,
-                        paired = paired,
-                        headphones = devices.map { HubHeadphones(it.device.logicalId.value, it.device.displayName, it.device.localDeviceId?.address) },
-                        onTurnOnReachable = { vm.turnOnReachable(context.applicationContext) },
-                        onMedia = vm::setMedia,
-                        onRules = { change -> vm.updateRules(change); paired = vm.pairedAudio() },
-                    )
                 }
+                // Google Play edition only: one banner below the list. Nothing in the GitHub edition.
+                HomeAdSlot()
+                Spacer(Modifier.navigationBarsPadding())
             }
-            // Google Play edition only: one banner below the list. Nothing in the GitHub edition.
-            HomeAdSlot()
-            Spacer(Modifier.navigationBarsPadding())
         }
     }
 }

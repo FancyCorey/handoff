@@ -99,6 +99,18 @@ fun HandoffScaffold(
 /** Widest a screen's content gets, so it stays readable on tablets. */
 val MAX_CONTENT_WIDTH = 720.dp
 
+/**
+ * The one left edge: cards, section headings, the header's logo and the quick sheet all start
+ * here, so nothing sits a few dp off the thing below it. Text inside a card starts 16 dp further in.
+ */
+val EDGE = 16.dp
+
+/** From this width Home shows two columns (headphones and devices | this device's sound). */
+val TWO_COLUMNS_FROM = 840.dp
+
+/** The widest Home gets in two columns, header included. */
+val MAX_WIDE_WIDTH = 1200.dp
+
 @Composable
 fun Logo(size: Dp, onBrand: Boolean = false) {
     if (onBrand) {
@@ -116,7 +128,7 @@ fun Logo(size: Dp, onBrand: Boolean = false) {
 
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
-    Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(start = EDGE, end = 4.dp, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing()
     }
@@ -131,7 +143,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.8.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp),
+        modifier = modifier.padding(start = EDGE, end = EDGE, top = 12.dp, bottom = 6.dp),
     )
 }
 
@@ -194,7 +206,7 @@ fun StatusPill(text: String, tone: dev.handoff.core.stage.Tone, modifier: Modifi
 
 /** The branded header on Home: the mark, "Handoff", this device's name, and actions. */
 @Composable
-fun BrandHeader(title: String, subtitle: String, actions: @Composable () -> Unit) {
+fun BrandHeader(title: String, subtitle: String, maxWidth: Dp = MAX_CONTENT_WIDTH, actions: @Composable () -> Unit) {
     // The gradient runs edge to edge; the logo and actions line up with the content column below.
     Box(
         Modifier
@@ -204,7 +216,7 @@ fun BrandHeader(title: String, subtitle: String, actions: @Composable () -> Unit
         contentAlignment = Alignment.TopCenter,
     ) {
         Row(
-            Modifier.widthIn(max = MAX_CONTENT_WIDTH).fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 18.dp),
+            Modifier.widthIn(max = maxWidth).fillMaxWidth().padding(start = EDGE, end = 4.dp, top = 14.dp, bottom = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Logo(44.dp, onBrand = true)

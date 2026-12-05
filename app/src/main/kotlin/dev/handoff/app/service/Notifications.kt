@@ -76,9 +76,10 @@ class Notifications(private val context: Context) {
 
     /**
      * The music during a call. [before] is the level before Handoff turned it down (null when it
-     * didn't); [paused] when Handoff paused it. Each button changes the music at once.
+     * didn't); [paused] when Handoff paused it; [playing] when music is playing now. Each button
+     * changes the music at once.
      */
-    fun showCallMusic(media: Int, before: Int?, paused: Boolean) {
+    fun showCallMusic(media: Int, before: Int?, paused: Boolean, playing: Boolean) {
         val b = builder(CHANNEL_CALLS)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -94,7 +95,7 @@ class Notifications(private val context: Context) {
                 b.setContentTitle(context.getString(if (media == 0) R.string.notif_call_muted_title else R.string.notif_call_down_title))
                     .setContentText(context.getString(R.string.notif_call_down_text, media, before))
                 if (media > 0) b.addAction(action(R.string.notif_action_quieter, quieter))
-                b.addAction(action(R.string.notif_action_pause_music, pause))
+                if (playing) b.addAction(action(R.string.notif_action_pause_music, pause))
                 b.addAction(action(R.string.notif_action_back_to, restore, before))
             }
             else -> b.setContentTitle(context.getString(R.string.notif_call_playing_title))
