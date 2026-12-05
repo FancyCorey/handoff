@@ -72,8 +72,12 @@ public class IconGen {
     /** Middle of the 108 grid: where the glyph's centre lands in the launcher and rounded-square icons. */
     static final double MID = 54;
 
-    /** Glyph size in the rounded-square icon, and in the launcher's adaptive foreground (66 dp safe zone). */
-    static final double ICON_SCALE = 1.12, LAUNCHER_SCALE = 0.84;
+    /**
+     * Glyph size in the rounded-square icon, and in the launcher's adaptive foreground. In the
+     * launcher the glyph spans about 60% of the circle, like the system's own icons: at 0.84 the wide
+     * earcups reached into the circle's narrowing bottom and the whole icon looked low.
+     */
+    static final double ICON_SCALE = 1.12, LAUNCHER_SCALE = 0.66;
 
     public static void main(String[] args) throws Exception {
         Geometry g = new Geometry();
