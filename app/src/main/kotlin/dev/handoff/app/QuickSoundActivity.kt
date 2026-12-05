@@ -81,6 +81,7 @@ class QuickSoundActivity : ComponentActivity() {
     private val overview: OverviewRepository by inject()
     private val bluetooth: AndroidBluetoothAudioController by inject()
     private val runtime: HandoffRuntime by inject()
+    private val play: dev.handoff.app.sound.PlayElsewhere by inject()
     private val appScope: CoroutineScope by inject(named(HandoffService.APP_SCOPE))
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -108,6 +109,8 @@ class QuickSoundActivity : ComponentActivity() {
         val call by hub.call.collectAsStateWithLifecycle()
         val devices by overview.devices.collectAsStateWithLifecycle(emptyList())
         val codecStates by bluetooth.codecPreferences.states.collectAsStateWithLifecycle()
+        val peers by overview.peers.collectAsStateWithLifecycle(emptyList())
+        val playing by play.state.collectAsStateWithLifecycle()
         val rules = s.audioRules
         val here = devices.filter { it.connectedHere && it.device.localDeviceId != null }
         val connected = here.mapNotNullTo(mutableSetOf()) { it.device.localDeviceId?.address?.uppercase() }
@@ -128,6 +131,7 @@ class QuickSoundActivity : ComponentActivity() {
                         Text("All rules")
                     }
                 }
+                PlayRow(playing, peers.filter { it.platform == dev.handoff.core.handoff.Platforms.WINDOWS && it.online })
                 if (call.inCall) {
                     CallBox(call, media, limit)
                 } else {
@@ -172,6 +176,35 @@ class QuickSoundActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * While this phone plays on a PC: where, and Stop. Otherwise Play there for the first linked PC
+     * that is online. Nothing without one.
+     */
+    @Composable
+    private fun PlayRow(playing: dev.handoff.app.sound.PlayElsewhere.State, online: List<dev.handoff.core.overview.PeerOverview>) {
+        val ctx = this@QuickSoundActivity
+        val (title, line, active) = when (playing) {
+            is dev.handoff.app.sound.PlayElsewhere.State.Playing -> Triple("Playing on ${playing.name}", "This ${ThisDevice.noun(ctx)} is quiet", true)
+            is dev.handoff.app.sound.PlayElsewhere.State.Starting -> Triple("Playing on ${playing.name}", "Starting…", true)
+            else -> online.firstOrNull()?.let { Triple("Play on ${it.peer.displayName}", "This ${ThisDevice.noun(ctx)} goes quiet", false) } ?: return
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (active) {
+                androidx.compose.material3.Button(onClick = { startService(dev.handoff.app.sound.SoundShareService.stopIntent(ctx)) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop") }
+            } else {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { dev.handoff.app.sound.PlayElsewhereActivity.start(ctx, online.first().peer.peerId.value); finish() },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Play there") }
+            }
+        }
+        Divider()
     }
 
     @Composable

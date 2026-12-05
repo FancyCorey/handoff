@@ -3,6 +3,7 @@ package dev.handoff.core.mesh.transport
 import dev.handoff.core.diagnostics.EventLog
 import dev.handoff.core.diagnostics.EventType
 import dev.handoff.core.mesh.pairing.PairingManager
+import dev.handoff.core.mesh.protocol.Ack
 import dev.handoff.core.mesh.protocol.ErrorCode
 import dev.handoff.core.mesh.protocol.ErrorReply
 import dev.handoff.core.mesh.protocol.MalformedMessageException
@@ -10,6 +11,7 @@ import dev.handoff.core.mesh.protocol.PROTOCOL_VERSION
 import dev.handoff.core.mesh.protocol.PeerMessage
 import dev.handoff.core.mesh.protocol.PeerReply
 import dev.handoff.core.mesh.protocol.ProtocolCodec
+import dev.handoff.core.mesh.protocol.SoundStreamOpen
 import dev.handoff.core.mesh.security.CommandGuard
 import dev.handoff.core.mesh.security.Handshake
 import dev.handoff.core.mesh.security.HandshakeAuthority
@@ -65,6 +67,8 @@ class PeerServer(
     private val maxConcurrentConnections: Int = 8,
     private val idleTimeoutMs: Int = 10_000,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Plays sound sent by linked devices; null where this device doesn't take it. */
+    private val sound: SoundSink? = null,
 ) {
     private val _port = MutableStateFlow<Int?>(null)
     val port: StateFlow<Int?> = _port.asStateFlow()
@@ -212,7 +216,9 @@ class PeerServer(
                 return
             }
             val reply = try {
-                respond(peer, ProtocolCodec.decode(bytes))
+                val message = ProtocolCodec.decode(bytes)
+                if (message is SoundStreamOpen) return serveSound(session, peer, message)
+                respond(peer, message)
             } catch (e: MalformedMessageException) {
                 events.record(EventType.COMMAND_REJECTED, peerId = peer, details = mapOf("reason" to "malformed"))
                 error("", ErrorCode.MALFORMED, "malformed message")
@@ -222,6 +228,47 @@ class PeerServer(
             } catch (e: IOException) {
                 return
             }
+        }
+    }
+
+    /**
+     * Sound from a linked device: after the Ack every frame on this session is PCM, played until
+     * the sender closes the session or [SoundSession] ends it (Stop on this device).
+     */
+    private fun serveSound(session: ServerSession, peer: PeerId, open: SoundStreamOpen) {
+        val refused = precheck(peer, open)
+        val playing = if (refused == null) sound?.open(peer, open.sampleRate, open.channels) else null
+        val reply = refused ?: if (playing == null) {
+            error(open.commandId, ErrorCode.UNSUPPORTED_TYPE, "sound not taken here")
+        } else {
+            Ack(PeerMessage.newCommandId(), clock(), identity.identity().peerId.value, inReplyTo = open.commandId)
+        }
+        try {
+            session.channel.send(ProtocolCodec.encode(reply))
+            if (playing == null) return
+            while (!playing.ended) {
+                val pcm = session.channel.receive() ?: break
+                playing.write(pcm)
+            }
+        } catch (_: IOException) {
+        } finally {
+            playing?.close()
+        }
+    }
+
+    /** The checks every request passes before it is handled; the error to send back, or null. */
+    private fun precheck(peer: PeerId, message: PeerMessage): ErrorReply? {
+        if (message.senderPeerId != peer.value) {
+            events.record(EventType.PEER_AUTH_FAILED, peerId = peer, details = mapOf("reason" to "sender mismatch"))
+            return error(message.commandId, ErrorCode.SENDER_MISMATCH, "sender does not match session")
+        }
+        if (message.protocolVersion != PROTOCOL_VERSION) {
+            return error(message.commandId, ErrorCode.UNSUPPORTED_VERSION, "protocol ${message.protocolVersion}")
+        }
+        return when (guard.check(peer, message)) {
+            CommandGuard.Verdict.Fresh -> null
+            CommandGuard.Verdict.Stale -> error(message.commandId, ErrorCode.STALE, "timestamp outside freshness window")
+            is CommandGuard.Verdict.Duplicate -> error(message.commandId, ErrorCode.DUPLICATE, "command already in progress")
         }
     }
 

@@ -112,7 +112,7 @@ Play Console → **App content** → **Data safety**. Answers based on the Play 
 
 Check these rows against [Google's current disclosure for the next-gen SDK](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure) before each submission; Google, not this file, is the source of truth for its SDK. Crash logs: the SDK's crash reporting is disabled (`disableSdkCrashReporting()`), so don't declare crash logs unless Google's disclosure says they are still collected.
 
-**Not collected** (stays on the device, or goes only to the user's own linked devices, encrypted, on the local network): device names, headset names, Bluetooth addresses, identity keys, linked-device records, network addresses, move history, diagnostics, camera images. Play's definition of "collected" covers data sent off the device to the developer or third parties; device-to-device traffic the user sets up doesn't go to either.
+**Not collected** (stays on the device, or goes only to the user's own linked devices, encrypted, on the local network): device names, headset names, Bluetooth addresses, identity keys, linked-device records, network addresses, move history, diagnostics, camera images, and the sound apps play when the user sends it to their own PC (**Play there**: streamed, never stored). Play's definition of "collected" covers data sent off the device to the developer or third parties; device-to-device traffic the user sets up doesn't go to either.
 
 **GitHub edition** (not on Play): contains no advertising or analytics code. Its only network traffic besides linked devices is the optional GitHub update check.
 
@@ -133,7 +133,7 @@ Check these rows against [Google's current disclosure for the next-gen SDK](http
 
 ## Foreground service declaration
 
-Play Console → **App content** → **Foreground service permissions**. Handoff declares one type:
+Play Console → **App content** → **Foreground service permissions**. Handoff declares two types:
 
 - **Type:** `connectedDevice` (`FOREGROUND_SERVICE_CONNECTED_DEVICE`, service `HandoffService`).
 - **Use case:** interacting with a Bluetooth audio device (headset) on the user's behalf.
@@ -141,6 +141,14 @@ Play Console → **App content** → **Foreground service permissions**. Handoff
   > When the user turns on "Stay reachable in the background", Handoff runs a user-visible connected-device foreground service so that another of the user's own linked devices (phone, tablet or PC) can ask this device to release the user's Bluetooth headset while this phone or tablet is locked or Handoff isn't open. The service is off by default, is only started after the user switches it on, shows a persistent notification while it runs, and stops as soon as the user turns the setting off.
 - **Impact if deferred or stopped:** the user's other device can't take the headset. The headset stays connected to this device, and the user has to unlock it and disconnect the headset by hand.
 - **Video:** record on a real device: turn on the setting (show the notification appear), lock the device, tap **Move here** on a second device, show the headset moving over, then turn the setting off and show the notification disappearing. Upload it as unlisted and paste the link.
+
+- **Type:** `mediaProjection` (`FOREGROUND_SERVICE_MEDIA_PROJECTION`, service `SoundShareService`).
+- **Use case:** media projection, for playing this phone's sound on the user's own PC.
+- **Description:**
+  > When the user taps "Play there" next to one of their own linked PCs, Android asks for consent to record what apps play, and Handoff sends that sound, encrypted, over the local network to that PC, where it plays. The service runs only after that consent, shows a notification with Stop for as long as it runs, and ends when the user taps Stop on either device or stops sharing in Android.
+- **Impact if deferred or stopped:** the sound stops playing on the PC and comes back to the phone.
+- **Video:** tap **Play there**, accept Android's prompt, show the sound playing on the PC and the notification, then tap **Stop**.
+- **RECORD_AUDIO:** requested the first time the user taps **Play there**; Android requires it to record what apps play. The microphone itself is never recorded (`AudioPlaybackCaptureConfiguration` only, usages media, game and unknown).
 
 These properties are already implemented: off by default and offered during setup, started only when enabled (`MainActivity`, `BootReceiver` only if **Start after reboot** is also on), a notification while running, and one switch in Settings to stop it.
 

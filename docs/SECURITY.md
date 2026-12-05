@@ -99,6 +99,7 @@ S → C  [AES-GCM] SERVER_FINISH {accepted}
 * **Correlation:** replies must carry `inReplyTo` equal to the request id and come from the pinned peer.
 * **Versioning:** `protocolVersion` must be 1. Unknown message types are rejected, and unknown fields are ignored.
 * Unsolicited replies are rejected. There are at most 8 concurrent connections, with 10 s idle timeouts.
+* **Sound (0.8.2+):** `SOUND_STREAM_OPEN` passes the same sender, freshness and duplicate checks, and is accepted only where a sound player exists (the Windows app). After the `ACK`, every frame on that session is 16-bit PCM, still encrypted and counter-checked by the record layer, and nothing else is accepted on it. A linked device can only play sound; it can't start recording or read anything back. Either side ends it by closing the session.
 
 ## What is exposed on the network
 

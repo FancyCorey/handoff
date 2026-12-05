@@ -59,6 +59,10 @@ Every message is encrypted and authenticated (AES-GCM, with keys agreed per conn
 
 The camera is used only while you scan a link code, after you tap **Scan**. Images are processed on the device to read the code and are never stored or sent anywhere.
 
+### Playing this phone's sound on your PC
+
+Only when you tap **Play there**, Handoff records the sound apps play on the phone (music, videos, games; never calls, and never the microphone) and sends it to the PC you chose, one of your linked devices, encrypted, over the local network. Nothing is stored, on the phone or the PC, and nothing goes anywhere else. Android asks for the microphone permission the first time (it is the permission that covers recording what apps play) and for your consent every time; it shows that sharing is on until you tap **Stop**. Apps can refuse to be recorded, and some do.
+
 ### Notifications and background mode
 
 Background mode (**Stay reachable**, under "When this phone is locked") is off unless you choose it. When it is on, Android shows a notification for as long as Handoff runs in the background, so your other devices can reach this one while it is locked. You can turn it off at any time in Handoff's settings. Notifications are also used for the optional "Move here?" prompt.

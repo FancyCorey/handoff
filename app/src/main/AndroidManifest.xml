@@ -20,6 +20,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Optional: restart the service after reboot when the user enabled it. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- "Play this phone's sound on": recording what apps play (never calls or the microphone
+         itself) needs this permission, asked for the first time it is used, plus Android's own
+         consent every time. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- Scanning the pairing QR code (requested only when the user taps "Scan"). -->
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -79,6 +84,19 @@
             android:launchMode="singleTask"
             android:taskAffinity="dev.handoff.quicksound"
             android:theme="@style/Theme.Handoff.Sheet" />
+
+        <!-- Play this phone's sound elsewhere: Android's consent, then the capture service. -->
+        <activity
+            android:name=".sound.PlayElsewhereActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="dev.handoff.playelsewhere"
+            android:theme="@style/Theme.Handoff.Sheet" />
+
+        <service
+            android:name=".sound.SoundShareService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <service
             android:name=".tile.SoundTileService"

@@ -379,6 +379,17 @@ A link is bound to two identity keys, never to a network, SSID or IP address, so
 * **Background:** the app keeps running in the tray, starts with Windows (per-user `Run` key, `--minimized`), and refreshes peers every 15 s.
 * **One copy:** `SingleInstance` holds a lock file in the data folder. Starting Handoff again writes a small request file instead, and the running copy brings its window forward.
 
+## Playing a phone's sound on a PC
+
+`PlayElsewhereActivity` asks Android for the microphone permission (once; it covers recording what apps play) and the media-projection consent (every time, whole display from Android 14 so there is no app picker). `SoundShareService`, a `mediaProjection` foreground service, hands the projection to `PlayElsewhere`, which:
+
+1. opens a session to the PC with `SoundStreamClient` (the usual handshake) and sends `SOUND_STREAM_OPEN` (48 kHz, stereo);
+2. records what apps play (`AudioPlaybackCaptureConfiguration`: media, games, unknown; never calls) with `AudioRecord`;
+3. sets the phone's media volume to 0 (the capture is taken before volume, so the PC still gets full sound) and puts it back when it stops, unless it was changed meanwhile;
+4. sends 20 ms PCM frames until Stop (notification, Home, quick sheet), the system's own "stop sharing", or the PC closing the session.
+
+On Windows, `PeerServer` hands the session to `DesktopSoundPlayer`, which plays through Windows' current output (a `SourceDataLine`): playback starts with 120 ms buffered, and frames that would push the buffer past 400 ms are dropped so the delay never grows. Stop on the PC (Home card, tray) closes the session.
+
 ## Updates
 
 The GitHub edition of the Android app and the Windows app check GitHub Releases only when asked, or once a day if the user turns that on. The Google Play edition leaves updates to Google Play and contains no download or install code (`PlayStoreUpdates`).

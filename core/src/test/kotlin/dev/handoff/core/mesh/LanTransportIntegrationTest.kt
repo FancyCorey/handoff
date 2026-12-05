@@ -25,6 +25,10 @@ import dev.handoff.core.mesh.transport.CommandResult
 import dev.handoff.core.mesh.transport.LanPeerTransport
 import dev.handoff.core.mesh.transport.PeerDirectory
 import dev.handoff.core.mesh.transport.PeerServer
+import dev.handoff.core.mesh.transport.SoundOpenResult
+import dev.handoff.core.mesh.transport.SoundSession
+import dev.handoff.core.mesh.transport.SoundSink
+import dev.handoff.core.mesh.transport.SoundStreamClient
 import dev.handoff.core.model.PeerId
 import dev.handoff.core.ownership.MeshOwnershipRepository
 import dev.handoff.core.store.InMemoryLogicalDeviceRepository
@@ -52,7 +56,7 @@ import org.junit.Test
 class LanTransportIntegrationTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    inner class Node(name: String) {
+    inner class Node(name: String, sound: SoundSink? = null) {
         val identity = SoftwareIdentityProvider(PeerId.random(), name)
         val id = identity.identity().peerId
         val trust = InMemoryTrustedPeerRepository()
@@ -70,7 +74,8 @@ class LanTransportIntegrationTest {
             MeshOwnershipRepository(id, transport, { trust.peers.value.map { it.peerId } }),
             events, "test",
         )
-        val server = PeerServer(identity, trust, pairing, handler, directory, events)
+        val server = PeerServer(identity, trust, pairing, handler, directory, events, sound = sound)
+        val soundClient = SoundStreamClient(identity, trust, directory, listenPort = { server.port.value })
         val port = server.start(scope, preferredPort = 0)
         val pairingClient: PairingClient = PairingClient(identity, trust, directory, events, listenPort = { server.port.value })
 
@@ -265,5 +270,65 @@ class LanTransportIntegrationTest {
 
         assertTrue("$result", result is CommandResult.Reply && result.message is Pong)
         assertEquals("the working address is now tried first", b.port, a.directory.endpointsFor(b.id).first().port)
+    }
+
+    private class RecordingSink : SoundSink {
+        val frames = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
+        val closed = java.util.concurrent.CountDownLatch(1)
+        var from: PeerId? = null
+        var format: Pair<Int, Int>? = null
+        @Volatile var stopHere = false
+        override fun open(from: PeerId, sampleRate: Int, channels: Int): SoundSession {
+            this.from = from
+            format = sampleRate to channels
+            return object : SoundSession {
+                override val ended get() = stopHere
+                override fun write(pcm: ByteArray) { frames.add(pcm) }
+                override fun close() = closed.countDown()
+            }
+        }
+    }
+
+    @Test
+    fun `sound plays on a linked device, frame by frame, until the sender stops`() = runBlocking {
+        val sink = RecordingSink()
+        val pc = Node("Studio PC", sound = sink)
+        val phone = Node("My Phone")
+        assertTrue(pair(pc, phone) is PairingOutcome.Paired)
+        val opened = phone.soundClient.open(pc.id, 48_000, 2)
+        assertTrue(opened is SoundOpenResult.Playing)
+        val outlet = (opened as SoundOpenResult.Playing).outlet
+        val frame = ByteArray(3_840) { it.toByte() }
+        repeat(3) { assertTrue(outlet.send(frame)) }
+        repeat(3) { assertTrue(sink.frames.poll(5, java.util.concurrent.TimeUnit.SECONDS)!!.contentEquals(frame)) }
+        assertEquals(phone.id, sink.from)
+        assertEquals(48_000 to 2, sink.format)
+        outlet.close()
+        assertTrue(sink.closed.await(5, java.util.concurrent.TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `stop on the playing device ends the sender's stream`() = runBlocking {
+        val sink = RecordingSink()
+        val pc = Node("Studio PC", sound = sink)
+        val phone = Node("My Phone")
+        assertTrue(pair(pc, phone) is PairingOutcome.Paired)
+        val outlet = (phone.soundClient.open(pc.id, 48_000, 2) as SoundOpenResult.Playing).outlet
+        assertTrue(outlet.send(ByteArray(100)))
+        sink.stopHere = true
+        assertTrue(outlet.send(ByteArray(100)))
+        assertTrue(sink.closed.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        // The PC closed the connection: sending soon fails, so the phone can stop too.
+        var sent = true
+        repeat(200) { if (sent) { sent = outlet.send(ByteArray(3_840)); delay(5) } }
+        assertTrue(!sent)
+    }
+
+    @Test
+    fun `a device that doesn't take sound says so`() = runBlocking {
+        val pc = Node("Studio PC")
+        val phone = Node("My Phone")
+        assertTrue(pair(pc, phone) is PairingOutcome.Paired)
+        assertEquals(SoundOpenResult.NotSupported, phone.soundClient.open(pc.id, 48_000, 2))
     }
 }

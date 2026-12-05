@@ -176,6 +176,23 @@ data class Ack(
     override val protocolVersion: Int = PROTOCOL_VERSION,
 ) : PeerMessage(), PeerReply
 
+/**
+ * Asks a linked device to play this device's sound. Answered with [Ack] or [ErrorReply]; after
+ * the Ack the same session carries only sound: each frame is 16-bit little-endian PCM at
+ * [sampleRate] with [channels] interleaved, until the sender closes it. Added in 0.8.2; older
+ * devices answer MALFORMED.
+ */
+@Serializable
+@SerialName("SOUND_STREAM_OPEN")
+data class SoundStreamOpen(
+    override val commandId: String,
+    override val timestamp: Long,
+    override val senderPeerId: String,
+    val sampleRate: Int,
+    val channels: Int,
+    override val protocolVersion: Int = PROTOCOL_VERSION,
+) : PeerMessage(), PeerRequest
+
 @Serializable
 enum class ErrorCode { UNSUPPORTED_VERSION, STALE, DUPLICATE, SENDER_MISMATCH, MALFORMED, UNSUPPORTED_TYPE, INTERNAL }
 

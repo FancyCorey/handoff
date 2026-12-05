@@ -35,6 +35,7 @@ import dev.handoff.core.ownership.MeshOwnershipRepository
 import dev.handoff.core.ownership.OwnershipResolver
 import dev.handoff.desktop.bluetooth.WindowsBluetoothAudioController
 import dev.handoff.desktop.mesh.JmdnsDiscovery
+import dev.handoff.desktop.sound.DesktopSoundPlayer
 import dev.handoff.desktop.store.DesktopIdentityProvider
 import dev.handoff.desktop.store.DesktopTransferHistory
 import dev.handoff.desktop.store.FileLogicalDeviceRepository
@@ -95,7 +96,9 @@ class DesktopApp(dataDir: File = defaultDataDir()) {
     private val handler = HandoffRequestHandler(
         identity, devices, bluetooth, releaseHandler, ownership, events, version, platform = Platforms.WINDOWS,
     )
-    val server = PeerServer(identity, trust, pairing, handler, directory, events)
+    /** Sound a linked phone or tablet plays here. */
+    val sound = DesktopSoundPlayer { peer -> trust.find(peer)?.displayName }
+    val server = PeerServer(identity, trust, pairing, handler, directory, events, sound = sound)
     private val broadcaster = OwnershipBroadcaster(selfId, transport, trustedIds)
     val coordinator = DefaultHandoffCoordinator(
         selfId = selfId,

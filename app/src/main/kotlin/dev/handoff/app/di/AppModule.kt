@@ -76,6 +76,8 @@ import dev.handoff.core.ownership.OwnershipRepository
 import dev.handoff.core.ownership.OwnershipResolver
 import dev.handoff.core.store.LogicalDeviceRepository
 import dev.handoff.core.store.TrustedPeerRepository
+import dev.handoff.core.mesh.transport.SoundStreamClient
+import dev.handoff.app.sound.PlayElsewhere
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -122,6 +124,12 @@ val appModule = module {
         val koin = getKoin()
         LanPeerTransport(get(), get(), get(), get(), listenPort = { koin.get<PeerServer>().port.value })
     }
+    // This phone's sound on a linked PC.
+    single {
+        val koin = getKoin()
+        SoundStreamClient(get(), get(), get(), listenPort = { koin.get<PeerServer>().port.value })
+    }
+    single { PlayElsewhere(androidContext(), get(), get(), get(APP_SCOPE)) }
     // Bluetooth nearby, for linked Android devices the network can't reach.
     single { NearbyTags(get()) }
     single {
@@ -274,7 +282,7 @@ val appModule = module {
 
     // Screens
     viewModel { SetupViewModel(androidContext(), get(), get(), get()) }
-    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { params -> DeviceDetailViewModel(params.get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { MapDeviceViewModel(get(), get(), get(), get(), get()) }
     viewModel { PeersViewModel(get(), get(), get(), get(), get()) }

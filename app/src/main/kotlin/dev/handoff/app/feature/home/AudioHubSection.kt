@@ -58,6 +58,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.handoff.app.audio.PairedAudio
 import dev.handoff.app.ui.SectionCard
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Surface
+import dev.handoff.app.sound.PlayElsewhere
 import dev.handoff.app.ui.SectionHeader
 import dev.handoff.app.ui.tokens
 import dev.handoff.core.audio.AudioRuleEngine
@@ -85,6 +91,10 @@ fun LazyListScope.audioHub(
     onTurnOnReachable: () -> Unit,
     onMedia: (Int) -> Unit,
     onRules: ((AudioRules) -> AudioRules) -> Unit,
+    playTargets: List<PlayTarget> = emptyList(),
+    playing: PlayElsewhere.State = PlayElsewhere.State.Idle,
+    onPlay: (String) -> Unit = {},
+    onStopPlay: () -> Unit = {},
 ) {
     if (!reachable) {
         item(key = "hub-banner") {
@@ -95,6 +105,15 @@ fun LazyListScope.audioHub(
         Column {
             SectionHeader("Sound")
             SectionCard { SoundPanel(rules, media, paired, onMedia, onRules) }
+        }
+    }
+    // Only with a linked PC: phones and tablets don't take sound.
+    if (playTargets.isNotEmpty()) {
+        item(key = "hub-play") {
+            Column {
+                SectionHeader("Play this phone's sound on")
+                PlayElsewhereCards(playTargets, playing, onPlay, onStopPlay)
+            }
         }
     }
     item(key = "hub-calls") {
@@ -115,6 +134,70 @@ fun LazyListScope.audioHub(
         )
         }
     }
+}
+
+/** A linked PC this phone's sound can play on. */
+data class PlayTarget(val peerId: String, val name: String, val online: Boolean)
+
+/**
+ * One card per linked PC; while one plays, only that one, with Stop. docs/DESIGN.md,
+ * "Play this phone's sound on".
+ */
+@Composable
+internal fun PlayElsewhereCards(targets: List<PlayTarget>, playing: PlayElsewhere.State, onPlay: (String) -> Unit, onStop: () -> Unit) {
+    val active = when (playing) {
+        is PlayElsewhere.State.Playing -> playing.peerId.value
+        is PlayElsewhere.State.Starting -> playing.peerId.value
+        else -> null
+    }
+    val shown = if (active != null) targets.filter { it.peerId == active } else targets
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        shown.forEachIndexed { i, t ->
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(tokens.accentSoft), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Computer, contentDescription = null, tint = tokens.onAccentSoft, modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(t.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
+                            when {
+                                playing is PlayElsewhere.State.Playing && active == t.peerId -> LiveLine("Playing there")
+                                playing is PlayElsewhere.State.Starting && active == t.peerId -> Text("Starting…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                playing is PlayElsewhere.State.Failed && playing.peerId.value == t.peerId ->
+                                    Text(playing.reason, style = MaterialTheme.typography.bodySmall, color = tokens.warning)
+                                else -> Text(if (t.online) "Online" else "Offline", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        when {
+                            active == t.peerId -> Button(onClick = onStop, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop") }
+                            t.online -> FilledTonalButton(onClick = { onPlay(t.peerId) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Play there") }
+                        }
+                    }
+                    // The explanation once, under the first card; while playing, what to expect.
+                    if (active == t.peerId && playing is PlayElsewhere.State.Playing) {
+                        HelpLine("Videos may be a moment behind. Some apps don't allow their sound to be played elsewhere.")
+                    } else if (active == null && i == 0 && t.online) {
+                        HelpLine("The phone goes quiet and its sound plays from ${t.name}. Calls stay on the phone. Android will ask first.")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveLine(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(tokens.online))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = tokens.online, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun HelpLine(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, end = 4.dp))
 }
 
 @Composable

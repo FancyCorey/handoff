@@ -81,6 +81,11 @@ fun main(args: Array<String>) {
         val tray = rememberTrayState()
         val settings by app.settings.settings.collectAsState()
         val devices by app.overview.devices.collectAsState()
+        val playingHere by app.sound.playing.collectAsState()
+        // Say so when a phone starts playing here: it can start while the window is hidden.
+        LaunchedEffect(playingHere?.peerId) {
+            playingHere?.let { tray.sendNotification(Notification("Sound from ${it.name}", "Playing on this PC. Stop it from the tray or Handoff.")) }
+        }
         val preferred = devices.firstOrNull { it.device.logicalId.value == settings.preferredDevice } ?: devices.singleOrNull()
 
         fun quit() {
@@ -106,6 +111,10 @@ fun main(args: Array<String>) {
                     })
                 }
                 if (movable.isNotEmpty()) Separator()
+                playingHere?.let { p ->
+                    Item("Stop sound from ${p.name}", onClick = app.sound::stop)
+                    Separator()
+                }
                 // Volume and the output device are Windows' own: open its Sound page rather than copy it.
                 Item("Sound settings", onClick = { openWindowsSound() })
                 Item("Open Handoff", onClick = { windowVisible = true })
@@ -154,6 +163,7 @@ private fun App(app: DesktopApp) {
     val update by app.updates.state.collectAsState()
     val bonded by remember { app.bluetooth.bondedAudioDevices() }.collectAsState(emptyList())
     var sheet by remember { mutableStateOf<Sheet?>(null) }
+    val soundFrom by app.sound.playing.collectAsState()
 
     HomeScreen(
         pcName = name,
@@ -175,7 +185,9 @@ private fun App(app: DesktopApp) {
             openHotspot = { runCatching { ProcessBuilder("explorer.exe", "ms-settings:network-mobilehotspot").start() } },
             openBluetooth = ::openBluetoothSettings,
             openWifi = { runCatching { ProcessBuilder("explorer.exe", "ms-settings:network-wifi").start() } },
+            stopSound = app.sound::stop,
         ),
+        soundFrom = soundFrom?.name,
     )
 
     when (val s = sheet) {
@@ -394,5 +406,5 @@ private fun diagnostics(app: DesktopApp, devices: List<DeviceOverview>): String 
 }
 
 private fun openWindowsSound() {
-    runCatching { ProcessBuilder("cmd", "/c", "start", "", "ms-settings:sound").start() }
+    runCatching { ProcessBuilder("explorer.exe", "ms-settings:sound").start() }
 }

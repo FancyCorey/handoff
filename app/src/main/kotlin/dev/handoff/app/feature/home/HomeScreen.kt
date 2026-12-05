@@ -123,6 +123,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
+import dev.handoff.app.sound.PlayElsewhere
+import dev.handoff.app.sound.PlayElsewhereActivity
+import dev.handoff.app.sound.SoundShareService
+import dev.handoff.core.handoff.Platforms
 
 class HomeViewModel(
     overview: OverviewRepository,
@@ -133,7 +137,10 @@ class HomeViewModel(
     stages: StageRepository,
     private val settings: SettingsRepository,
     private val hub: AudioHub,
+    private val play: PlayElsewhere,
 ) : ViewModel() {
+    val playing: StateFlow<PlayElsewhere.State> = play.state
+    fun stopPlaying(context: android.content.Context) = context.startService(SoundShareService.stopIntent(context))
     val update: StateFlow<String?> = updates.newerVersion
     val devices: StateFlow<List<DeviceOverview>> = overview.devices
     val peers: StateFlow<List<PeerOverview>> = overview.peers
@@ -191,6 +198,7 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val devices by vm.devices.collectAsStateWithLifecycle()
     val peers by vm.peers.collectAsStateWithLifecycle()
+    val playing by vm.playing.collectAsStateWithLifecycle()
     val selfName by vm.selfName.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
     val stages by vm.stages.collectAsStateWithLifecycle()
@@ -328,6 +336,10 @@ fun HomeScreen(
             onTurnOnReachable = { vm.turnOnReachable(context.applicationContext) },
             onMedia = vm::setMedia,
             onRules = { change -> vm.updateRules(change); paired = vm.pairedAudio() },
+            playTargets = peers.filter { it.platform == Platforms.WINDOWS }.map { PlayTarget(it.peer.peerId.value, it.peer.displayName, it.online) },
+            playing = playing,
+            onPlay = { id -> PlayElsewhereActivity.start(context, id) },
+            onStopPlay = { vm.stopPlaying(context) },
         )
     }
 
@@ -355,7 +367,7 @@ fun HomeScreen(
                         if (!showSound) return@LaunchedEffect
                         if (!wide) {
                             snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
-                            val hubItems = if (reachable) 3 else 4
+                            val hubItems = (if (reachable) 3 else 4) + (if (peers.any { it.platform == Platforms.WINDOWS }) 1 else 0)
                             listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - hubItems).coerceAtLeast(0))
                         }
                         onSoundShown()

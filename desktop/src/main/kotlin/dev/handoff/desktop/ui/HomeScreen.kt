@@ -93,6 +93,7 @@ class HomeActions(
     val openHotspot: () -> Unit,
     val openBluetooth: () -> Unit,
     val openWifi: () -> Unit,
+    val stopSound: () -> Unit = {},
 )
 
 @Composable
@@ -106,6 +107,8 @@ fun HomeScreen(
     onNetwork: Boolean,
     update: DesktopUpdates.State,
     actions: HomeActions,
+    /** The linked device whose sound plays here now, if any. */
+    soundFrom: String? = null,
 ) {
     // Devices on two networks can't reach each other: the most common reason a move fails.
     // A card that already names it doesn't need the notice too.
@@ -137,6 +140,8 @@ fun HomeScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // First, while it lasts: what's playing here from a phone, and how to stop it.
+                soundFrom?.let { from -> item { SoundFromCard(from, actions.stopSound) } }
                 if (adapter != AdapterState.ON) {
                     item {
                         Notice(
@@ -392,6 +397,25 @@ private fun DeviceRow(icon: ImageVector, name: String, trailing: @Composable () 
         Spacer(Modifier.width(12.dp))
         Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         trailing()
+    }
+}
+
+/** A linked phone's sound is playing on this PC. */
+@Composable
+private fun SoundFromCard(from: String, onStop: () -> Unit) {
+    Panel {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(Icons.Filled.PhoneAndroid, size = 40.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Sound from $from", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(tokens.online))
+                    Text("Playing here", style = MaterialTheme.typography.bodySmall, color = tokens.online, fontWeight = FontWeight.Medium)
+                }
+            }
+            TonalButton("Stop", onStop, compact = true)
+        }
     }
 }
 

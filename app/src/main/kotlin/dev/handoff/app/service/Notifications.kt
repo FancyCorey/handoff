@@ -35,6 +35,8 @@ class Notifications(private val context: Context) {
                     },
                 NotificationChannel(CHANNEL_MOVES, context.getString(R.string.channel_moves), NotificationManager.IMPORTANCE_LOW)
                     .apply { description = context.getString(R.string.channel_moves_desc) },
+                NotificationChannel(CHANNEL_PLAY, context.getString(R.string.channel_play), NotificationManager.IMPORTANCE_LOW)
+                    .apply { description = context.getString(R.string.channel_play_desc) },
             ),
         )
     }
@@ -137,6 +139,42 @@ class Notifications(private val context: Context) {
 
     fun cancelMove(logicalId: LogicalDeviceId) = manager.cancel(logicalId.value, ID_MOVE)
 
+    /** This phone's sound is playing on [name]: Stop ends it and the phone's volume comes back. */
+    fun playingElsewhere(name: String, starting: Boolean = false): Notification =
+        builder(CHANNEL_PLAY)
+            .setSmallIcon(R.drawable.ic_sound_tile)
+            .setContentTitle(context.getString(if (starting) R.string.notif_play_starting else R.string.notif_play_title, name))
+            .setContentText(context.getString(R.string.notif_play_text))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openSound())
+            .addAction(action(R.string.notif_action_stop_playing, stopPlaying()))
+            .build()
+
+    fun updatePlaying(name: String) {
+        runCatching { manager.notify(ID_PLAY, playingElsewhere(name)) }
+    }
+
+    /** It didn't start, and why. Shown after the service (and its notification) ended. */
+    fun showPlayFailed(name: String, reason: String) {
+        val n = builder(CHANNEL_PLAY)
+            .setSmallIcon(R.drawable.ic_sound_tile)
+            .setContentTitle(context.getString(R.string.notif_play_failed, name))
+            .setContentText(reason)
+            .setAutoCancel(true)
+            .setTimeoutAfter(FAILED_TIMEOUT_MS)
+            .setContentIntent(openSound())
+            .build()
+        runCatching { manager.notify(ID_PLAY_FAILED, n) }
+    }
+
+    private fun stopPlaying(): PendingIntent = PendingIntent.getService(
+        context,
+        2,
+        dev.handoff.app.sound.SoundShareService.stopIntent(context),
+        PendingIntent.FLAG_IMMUTABLE,
+    )
+
     private fun openApp(): PendingIntent = PendingIntent.getActivity(
         context,
         0,
@@ -163,10 +201,13 @@ class Notifications(private val context: Context) {
         const val CHANNEL_PROMPTS = "handoff_prompts"
         const val CHANNEL_CALLS = "handoff_call_music"
         const val CHANNEL_MOVES = "handoff_moves"
+        const val CHANNEL_PLAY = "handoff_play_elsewhere"
         const val ID_SERVICE = 1
         const val ID_ASK = 2
         const val ID_CALL = 3
         const val ID_MOVE = 4
+        const val ID_PLAY = 5
+        const val ID_PLAY_FAILED = 6
         private const val ASK_TIMEOUT_MS = 60_000L
         private const val FAILED_TIMEOUT_MS = 5 * 60_000L
     }
