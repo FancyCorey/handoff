@@ -10,7 +10,11 @@ Each card's status, line and button come from one description built in `:core` (
 
 ## Headphones card
 
-Every pair gets the same card: headphones icon → name (up to two lines) and, below it, a **status pill** and the battery → a chevron to the details. Under that, at most one of these, in this order:
+Every pair gets the same card: headphones icon → name (up to two lines) and, below it, a **status pill** and the battery → a chevron to the details. Then **the move picture**: each device as a tile with its icon, and the headphones as a yellow badge on the device that has them. The tile holding them is filled. A dashed circle on this device's tile marks where they can come. Under the picture, at most one of these, in this order:
+
+The picture never replaces the words or the button: the status pill and the full-width button stay, so 0.7.0's problems (status repeated, button buried) don't come back.
+
+**The move, as motion** (`ui/StageView.kt`): while the old device is asked to let go, the badge bobs on it; once it lets go, the badge flies along a dotted arc to this device and hovers there while they connect; when they're connected it settles, the tile fills and a ring pulses once. The badge always animates from where it was to where it is, so a move away from this device is shown the same way. Motion follows the system animation setting.
 
 1. **Moving:** a four-part step bar (asking, let go, connecting, checking), the current step in words, **Cancel** (outline) and **Details**. The move happens in the card: tapping **Move here** never changes screen.
 2. **Just moved:** "✓ Moved here" for four seconds.
@@ -19,7 +23,7 @@ Every pair gets the same card: headphones icon → name (up to two lines) and, b
 
 | State | Status pill | Line | Button |
 |---|---|---|---|
-| On another device | "On Studio PC" (indigo) | "Studio PC lets go, then they connect here." (first 3 moves only) | **Move here** (filled) |
+| On another device | "On Studio PC" (teal) | "Studio PC lets go, then they connect here." (first 3 moves only) | **Move here** (filled) |
 | Here | "Here" (green) | none | none |
 | Here and on another device | "Here and on Tab" (amber) | "Sounds on Tab can interrupt your audio." (amber) | **Use only here** (tonal) |
 | On two other devices, *Stay connected* off | "On Studio PC and Tab" | "Both let go, then they connect here." (first 3 moves only) | **Move here** |
@@ -30,7 +34,7 @@ Every pair gets the same card: headphones icon → name (up to two lines) and, b
 | Not added on this device | "Not added on this phone" (amber) | none | **Add here** |
 | Bluetooth off | no pill: "Last seen on Studio PC" / "Last seen here" as plain text, no battery | none | none (one banner at the top says it) |
 
-Pill colours mean one thing each: indigo = elsewhere and can come here, green = here, amber = needs attention, grey = unknown or idle. Identity labels ("This phone") are never pills.
+Pill colours mean one thing each: teal = elsewhere and can come here, green = here, amber = needs attention, grey = unknown or idle. Identity labels ("This phone") are never pills.
 
 ## Layout
 
@@ -39,7 +43,7 @@ Pill colours mean one thing each: indigo = elsewhere and can come here, green = 
 - **Headphones' details:** a header card (icon, name, status pill, battery, the same button as on Home), then options (Quick Settings tile, *Stay connected to other devices*, **Choose different headphones**), then **Remove from this phone** in red.
   - On Android, **Bluetooth audio** lives below the existing options for headphones mapped here. Automatic is the default. Show full-width radio rows and one playback status. Bring the inline access explanation and actions into view when the person chooses Prefer SBC. Offer the Android prompt after they explicitly continue. Keep Automatic selected until Android approves access to that pair.
   - While waiting to connect, playing, checking, or unable to apply the choice, show the next useful action or expectation in the same card. Show **SBC is in use** only after readback. Returning to Automatic lets Android choose on the next connection.
-- **Move details** (Android, from **Details** on a moving card, **What to do** on a failed one, or a notification): an animated picture of the devices with the headphones travelling along an arc, and every step listed in words. When the move ends, the result and its full explanation come first, the steps fold away under **Show the steps**, and **Help and diagnostics** sits under the fix button. This is the only place the picture appears.
+- **Move details** (Android, from **Details** on a moving card, **What to do** on a failed one, or a notification): the same move picture as the card, and every step listed in words. When the move ends, the result and its full explanation come first, the steps fold away under **Show the steps**, and **Help and diagnostics** sits under the fix button.
 - **Tablets and landscape:** screen content is at most 720 dp wide, centred.
 - **Help and diagnostics** (from Settings, or under the fix button after a failed move): built by `dev.handoff.core.help.HelpBuilder` from data Handoff already has. Top to bottom:
   1. **What happened:** "Aurora Buds didn't move" and why in one sentence ("Galaxy S22 didn't answer, so they're probably still connected to it."), with the time. Nothing wrong: "✓ No problems found" and the last move.
@@ -69,7 +73,7 @@ The full text of every message is in [COPY.md](COPY.md). It was agreed in wordin
 
 ## Buttons
 
-- One filled button per card. Secondary actions are tonal (light indigo fill) or outline.
+- One filled button per card. Secondary actions are tonal (light teal fill) or outline.
 - 48 dp tall, full width at the bottom of their card, pill-shaped. Text actions (**+ Add**, **Details**) still get a 48 dp touch area.
 - The **Move here** icon is the logo's curved arrow, not a generic swap icon.
 - "Add" is only for adding headphones to Handoff; joining headphones that stay connected elsewhere is **Connect here too**.
@@ -78,18 +82,20 @@ The full text of every message is in [COPY.md](COPY.md). It was agreed in wordin
 
 | Token | Light | Dark |
 |---|---|---|
-| Page background | `#F7F8FB` | `#121318` |
-| Card / surface | `#FFFFFF` | `#1B1C24` |
-| Stage | `#EEF0F6` | `#23253A` |
-| Tile | `#FFFFFF`, outline `#D3D6E2` | `#2F3250`, outline `#4A4E70` |
-| Headset dot | `#1D1F27` | `#FFFFFF` |
-| Accent (indigo) | `#4F46E5` | `#8B85FF` |
-| Accent soft (tonal) | `#E7E5FF` on `#4338CA` text | `#2E2B66` on `#C7C4FF` text |
-| Text / secondary | `#1D1F27` / `#5D6275` | `#E8E9F2` / `#A3A7BD` |
-| Warning text | `#A14F00` | `#FFB366` |
-| Online | `#1E9E61` | `#4FD18B` |
+| Page background | `#EEF2F3` | `#0E1A1E` |
+| Card / surface | `#FFFFFF` | `#16262B` |
+| Device tile | `#E4ECEE`; filled with the accent when it holds the headphones | `#22363C` |
+| Offline tile outline | `#8FA3A8` (dashed) | `#5E777E` |
+| Headphones badge | `#F2B134` with `#3B2A00` icon, ringed in the card colour | same |
+| Accent (teal) | `#1E4A57` on white | `#8CC6D4` on `#0B2830` |
+| Accent soft (tonal) | `#D3E6EB` on `#12343E` text | `#1F3E47` on `#CFE7EE` text |
+| Text / secondary | `#14262C` / `#4A5E64` | `#E3ECEE` / `#A6B8BD` |
+| Warning text | `#8A5A00` | `#F2C46B` |
+| Online | `#2F6B4D` | `#8FD3AE` |
 
-- Corner radius: 24 for cards and the stage, full pill for buttons, chips and segmented options, 14 for device tiles.
+Yellow means one thing: where the headphones are. Nothing else in the app uses it.
+
+- Corner radius: 24 for cards, full pill for buttons, chips and segmented options, 20 for device tiles (64 dp).
 - Outline buttons use the accent colour for their border (at least 3:1 against the card).
 - Chip icons use the tile colour, so they stay visible in dark mode.
 
@@ -100,5 +106,5 @@ Headset name 17 sp bold; status 13 sp semibold; explanatory line and secondary t
 ## Accessibility
 
 - Status never relies on colour alone: every pill has words, and the step bar is announced as "Step 2 of 4" with the current step in words below it.
-- The move details' picture is read as one sentence, e.g. "Aurora Buds. Moving here."; its motion stops when "Remove animations" is on.
+- The move picture is read as one sentence, e.g. "Aurora Buds. Moving here."; its motion stops when "Remove animations" is on.
 - Touch targets are at least 48 dp; contrast follows the token table above (text at least 4.5:1, component edges at least 3:1).

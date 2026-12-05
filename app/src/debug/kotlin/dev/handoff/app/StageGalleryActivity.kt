@@ -91,6 +91,7 @@ class StageGalleryActivity : ComponentActivity() {
                         Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        if (start == 0) item { LiveMove() }
                         items(examples().drop(start)) { (title, o, peers) ->
                             val stage = StageBuilder.build(o, peers, SELF, Platforms.ANDROID_PHONE, 0)
                             SectionCard {
@@ -108,6 +109,41 @@ class StageGalleryActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /** A move that plays on a loop: rest, asking, flying and connecting, landed, here. */
+    @androidx.compose.runtime.Composable
+    private fun LiveMove() {
+        var beat by remember { mutableStateOf(0) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            val lengths = longArrayOf(2_500, 1_600, 2_400, 1_200, 3_000)
+            while (true) {
+                kotlinx.coroutines.delay(lengths[beat])
+                beat = (beat + 1) % lengths.size
+            }
+        }
+        val pc = peer(PC, "Studio PC", Platforms.WINDOWS)
+        val ask = TransferStep(StepKind.REQUESTING_RELEASE, "Studio PC")
+        val o = when (beat) {
+            0 -> o("Aurora Buds", Ownership.Peer(PC))
+            1 -> o("Aurora Buds", Ownership.Peer(PC), transfer = moving(listOf(ask)))
+            2 -> o("Aurora Buds", Ownership.Peer(PC), transfer = moving(listOf(ask, TransferStep(StepKind.RELEASED, "Studio PC"), TransferStep(StepKind.CONNECTING))))
+            3 -> o("Aurora Buds", Ownership.Peer(PC), transfer = moving(listOf(ask, TransferStep(StepKind.RELEASED, "Studio PC"), TransferStep(StepKind.CONNECTED))))
+            else -> o("Aurora Buds", Ownership.Local, AudioConnectionState.CONNECTED)
+        }
+        val stage = StageBuilder.build(o, listOf(tab, pc), SELF, Platforms.ANDROID_PHONE, 0)
+        SectionCard {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("LIVE MOVE", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column {
+                    Text(o.device.displayName, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(stage.status, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = toneColor(stage.statusTone))
+                }
+                StageView(stage, Modifier.fillMaxWidth(), steps = o.transfer?.steps.orEmpty())
+                stage.line?.let { Text(it, fontSize = 12.sp, color = toneColor(stage.lineTone, quiet = true)) }
+                StageButton(stage.action, {})
             }
         }
     }
@@ -134,10 +170,11 @@ class StageGalleryActivity : ComponentActivity() {
             state, ownership, emptyList(), transfer, 80,
         )
 
-        fun moving() = HandoffState(
+        fun moving(
+            steps: List<TransferStep> = listOf(TransferStep(StepKind.REQUESTING_RELEASE, "Studio PC"), TransferStep(StepKind.RELEASED, "Studio PC"), TransferStep(StepKind.CONNECTING)),
+        ) = HandoffState(
             LogicalDeviceId("Aurora Buds"), "Aurora Buds", TransferTrigger.MANUAL, TransferPhase.CONNECTING, emptyList(),
-            listOf(TransferStep(StepKind.REQUESTING_RELEASE, "Studio PC"), TransferStep(StepKind.RELEASED, "Studio PC"), TransferStep(StepKind.CONNECTING)),
-            1, false, PC, null, 0,
+            steps, 1, false, PC, null, 0,
         )
 
         /** The help screen's cases from docs/DESIGN.md, built by the real [HelpBuilder]. */

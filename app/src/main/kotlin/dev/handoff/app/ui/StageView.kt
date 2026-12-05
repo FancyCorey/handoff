@@ -1,6 +1,13 @@
 package dev.handoff.app.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,16 +18,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -31,17 +44,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -53,209 +61,306 @@ import dev.handoff.core.stage.Arc
 import dev.handoff.core.stage.Mark
 import dev.handoff.core.stage.Stage
 import dev.handoff.core.stage.StageTile
-import kotlin.math.atan2
-import kotlin.math.cos
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 /**
- * The stage (docs/DESIGN.md): device tiles in a row, the headphones as a dot above the device
- * that has them, and an arc to this device when they can move here. [mini] is the small picture
- * on compact cards; it has no labels and screen readers skip it.
+ * The move picture (docs/DESIGN.md): each device as a tile with its icon, and the headphones as a
+ * yellow badge on the device that has them. When a move runs, the badge waits on the old device
+ * while it lets go, flies along an arc to this device, hovers while they connect, and settles with
+ * a pulse when they're here. The badge always animates between where it was and where it is now,
+ * so a move away from this device is shown the same way.
  *
- * While a move runs, [steps] advance the dot along a solid arc. Motion follows the system
- * animation setting, so with animations removed the dot simply jumps to each step.
+ * Motion follows the system animation setting: with animations removed, the badge jumps.
+ * Screen readers hear [Stage.spoken] instead of the picture.
  */
 @Composable
-fun StageView(stage: Stage, modifier: Modifier = Modifier, mini: Boolean = false, steps: List<TransferStep> = emptyList()) {
+fun StageView(
+    stage: Stage,
+    modifier: Modifier = Modifier,
+    steps: List<TransferStep> = emptyList(),
+    /** The colour behind the picture, used for the ring that separates the badge from a tile. */
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
+) {
     val c = tokens
-    val tileSize = if (mini) 18.dp else 44.dp
-    val dotArea = when {
-        mini -> 16.dp
-        stage.compact -> 22.dp
-        else -> 52.dp
+    val tiles = stage.tiles
+    val running = stage.arc == Arc.SOLID
+    val phase = if (running) phaseOf(steps) else Phase.REST
+    val sourceIndex = tiles.indexOfFirst { it.arcFrom }.takeIf { it >= 0 }
+    val thisIndex = tiles.indexOfLast { it.isThis }
+
+    // Where the one moving badge belongs now: a tile's corner, or hovering above this device.
+    val restIndex = tiles.indexOfFirst { it.isThis && it.mark == Mark.HOLDS }.takeIf { it >= 0 }
+        ?: tiles.indexOfFirst { it.mark == Mark.HOLDS || it.mark == Mark.MAYBE }.takeIf { it >= 0 }
+    val badgeAt: Pair<Int, Boolean>? = when (phase) {
+        Phase.WAIT -> (sourceIndex ?: restIndex)?.let { it to false }
+        Phase.FLY -> thisIndex to true
+        Phase.LAND -> thisIndex to false
+        Phase.REST -> restIndex?.let { it to false }
     }
-    val pad = if (mini) 6.dp else 16.dp
-    val labelArea = when {
-        mini -> 0.dp
-        stage.tiles.any { it.offline } -> 34.dp
-        else -> 20.dp
-    }
-    val progress by animateFloatAsState(progressOf(steps), animationSpec = tween(700), label = "move")
-    val measurer = rememberTextMeasurer()
-    val markStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.dot)
+    val badgeUnsure = phase == Phase.REST && restIndex != null && tiles[restIndex].mark == Mark.MAYBE
 
     BoxWithConstraints(
         modifier
-            .clip(RoundedCornerShape(if (mini) 10.dp else 24.dp))
-            .background(c.stage)
             .alpha(if (stage.dimmed) 0.45f else 1f)
-            .clearAndSetSemantics { if (!mini) contentDescription = stage.spoken },
+            .clearAndSetSemantics { contentDescription = stage.spoken },
     ) {
-        val width = maxWidth
-        val n = stage.tiles.size
-        // Tiles sit at the ends and spread evenly between them; one tile sits in the middle.
-        val centers: List<Dp> = stage.tiles.indices.map { i ->
-            if (n == 1) width / 2 else pad + tileSize / 2 + (width - pad * 2 - tileSize) * (i.toFloat() / (n - 1))
+        val n = tiles.size.coerceAtLeast(1)
+        val col = maxWidth / n
+        val tileSize = minOf(64.dp, col - 12.dp)
+        val headroom = 18.dp
+        val labelArea = if (tiles.any { it.offline }) 38.dp else 22.dp
+        val height = headroom + tileSize + 8.dp + labelArea
+        fun tileLeft(i: Int): Dp = col * i + (col - tileSize) / 2
+        fun slot(i: Int, hover: Boolean): Offset =
+            Offset((tileLeft(i) + tileSize - BADGE + 8.dp).value, (headroom - 8.dp - if (hover) 14.dp else 0.dp).value)
+
+        // The badge's flight: from where it was to where it belongs, along a lifted arc.
+        val target = badgeAt?.let { slot(it.first, it.second) }
+        var from by remember { mutableStateOf(target) }
+        var to by remember { mutableStateOf(target) }
+        val flight = remember { Animatable(1f) }
+        var landedOn by remember { mutableStateOf<Int?>(null) }
+        var landings by remember { mutableStateOf(0) }
+        LaunchedEffect(target) {
+            if (target == null) {
+                to = null
+                return@LaunchedEffect
+            }
+            val start = to?.let { current(it, from, flight.value) } ?: target
+            from = start
+            to = target
+            if (start == target) return@LaunchedEffect
+            flight.snapTo(0f)
+            flight.animateTo(1f, tween(FLIGHT_MS, easing = FastOutSlowInEasing))
+            if (badgeAt?.second == false) {
+                landedOn = badgeAt.first
+                landings++
+            }
         }
-        val height = pad + dotArea + tileSize + labelArea + (if (mini) pad else 12.dp)
+
+        val bob = rememberInfiniteTransition(label = "wait")
+        val bobY by bob.animateFloat(0f, -4f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "bob")
+        val pulse by bob.animateFloat(1f, 1.08f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "pulse")
+
         Box(Modifier.fillMaxWidth().height(height)) {
-            Canvas(Modifier.fillMaxWidth().height(height)) {
-                val dotY = (pad + dotArea * 0.5f).toPx()
-                val r = (if (mini) 3.5.dp else 9.dp).toPx()
-                val thisX = centers.last().toPx()
-                val moving = stage.arc == Arc.SOLID
-                val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
-                val stroke = (if (mini) 1.5.dp else 2.5.dp).toPx()
-                val lift = (if (mini) 10.dp else 30.dp).toPx()
-
-                stage.tiles.forEachIndexed { i, tile ->
-                    if (!tile.arcFrom || stage.arc == Arc.NONE) return@forEachIndexed
-                    val from = Offset(centers[i].toPx(), dotY)
-                    val to = Offset(thisX, dotY)
-                    // Lift the curve more for longer arcs so converging arcs don't overlap.
-                    val ctrl = Offset((from.x + to.x) / 2, dotY - lift * (0.6f + 0.4f * (to.x - from.x) / size.width) * 2)
+            // The dotted trail behind the badge while it flies.
+            val f = from
+            val t = to
+            val trailAlpha by animateFloatAsState(if (flight.value < 1f && f != null && t != null && f != t) 0.9f else 0f, tween(300), label = "trail")
+            if (f != null && t != null && trailAlpha > 0f) {
+                Canvas(Modifier.fillMaxWidth().height(height)) {
+                    val a = Offset(f.x.dp.toPx() + BADGE.toPx() / 2, f.y.dp.toPx() + BADGE.toPx() / 2)
+                    val b = Offset(t.x.dp.toPx() + BADGE.toPx() / 2, t.y.dp.toPx() + BADGE.toPx() / 2)
+                    val lift = LIFT.toPx() * 1.6f
                     val path = Path().apply {
-                        moveTo(from.x + r * 1.2f, from.y - r * 0.4f)
-                        quadraticTo(ctrl.x, ctrl.y, to.x - r * 1.4f, to.y - r * 0.6f)
+                        moveTo(a.x, a.y)
+                        quadraticTo((a.x + b.x) / 2, minOf(a.y, b.y) - lift, b.x, b.y)
                     }
-                    if (moving) {
-                        drawPath(path, c.accent.copy(alpha = 0.18f), style = Stroke(stroke, cap = StrokeCap.Round))
-                        val measure = PathMeasure().apply { setPath(path, false) }
-                        val done = Path()
-                        measure.getSegment(0f, measure.length * progress, done, true)
-                        drawPath(done, c.accent, style = Stroke(stroke, cap = StrokeCap.Round))
-                        // The headphones travel along the arc.
-                        val at = measure.getPosition(measure.length * progress)
-                        drawCircle(c.dot, r, at)
-                    } else {
-                        drawPath(path, c.accent, style = Stroke(stroke, cap = StrokeCap.Round, pathEffect = dash))
-                        arrowHead(path, c.accent, stroke, if (mini) 4.dp.toPx() else 7.dp.toPx())
-                    }
-                }
-
-                stage.tiles.forEachIndexed { i, tile ->
-                    val at = Offset(centers[i].toPx(), dotY)
-                    when (tile.mark) {
-                        Mark.HOLDS -> if (!(moving && tile.arcFrom)) drawCircle(c.dot, r, at)
-                        Mark.MAYBE -> {
-                            drawCircle(c.dot, r, at, style = Stroke(stroke * 0.7f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 3f))))
-                            if (!mini) {
-                                val text = measurer.measure("?", markStyle)
-                                drawText(text, topLeft = Offset(at.x - text.size.width / 2f, at.y - text.size.height / 2f))
-                            }
-                        }
-                        Mark.TARGET -> if (!(moving && progress >= 0.99f)) {
-                            drawCircle(c.accent, r, at, style = Stroke(stroke * 0.7f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f))))
-                        }
-                        Mark.JOIN -> {
-                            drawCircle(c.accent, r, at, style = Stroke(stroke * 0.8f))
-                            val arm = r * 0.5f
-                            drawLine(c.accent, Offset(at.x - arm, at.y), Offset(at.x + arm, at.y), stroke * 0.8f, StrokeCap.Round)
-                            drawLine(c.accent, Offset(at.x, at.y - arm), Offset(at.x, at.y + arm), stroke * 0.8f, StrokeCap.Round)
-                        }
-                        Mark.NONE -> Unit
-                    }
+                    drawPath(
+                        path, c.tag.copy(alpha = trailAlpha),
+                        style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(1f, 8.dp.toPx()))),
+                    )
                 }
             }
 
-            stage.tiles.forEachIndexed { i, tile ->
-                // The tile sits under its dot; the label below may be wider than the tile, so it is
-                // kept inside the stage and leans towards the edge it is near.
-                Box(Modifier.offset(x = centers[i] - tileSize / 2, y = pad + dotArea)) { Tile(tile, tileSize, mini) }
-                if (!mini) {
-                    val labelWidth = minOf(if (n <= 2) 140.dp else (width - pad) / n, width - 8.dp)
-                    val left = (centers[i] - labelWidth / 2).coerceIn(4.dp, width - labelWidth - 4.dp)
-                    val align = when {
-                        left > centers[i] - labelWidth / 2 -> TextAlign.Start
-                        left < centers[i] - labelWidth / 2 -> TextAlign.End
-                        else -> TextAlign.Center
-                    }
-                    Column(Modifier.offset(x = left, y = pad + dotArea + tileSize + 4.dp).width(labelWidth)) {
-                        Text(
-                            tile.name,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (tile.isThis) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (tile.isThis) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = align,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (tile.offline) {
-                            Text(
-                                "Offline",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = c.warning,
-                                maxLines = 1,
-                                textAlign = align,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+            tiles.forEachIndexed { i, tile ->
+                val filled = when (phase) {
+                    Phase.WAIT -> i == (sourceIndex ?: restIndex)
+                    Phase.FLY -> false
+                    Phase.LAND -> i == thisIndex
+                    Phase.REST -> tile.mark == Mark.HOLDS
+                }
+                Box(Modifier.offset(x = tileLeft(i), y = headroom)) {
+                    Tile(tile, tileSize, filled, ringKey = if (landedOn == i) landings else 0)
+                }
+                Column(Modifier.offset(x = col * i, y = headroom + tileSize + 8.dp).width(col)) {
+                    Text(
+                        tile.name,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (filled || tile.isThis) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (filled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (tile.offline) {
+                        Text("Offline", style = MaterialTheme.typography.labelSmall, color = c.warning, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                 }
+                // The empty spot the headphones can move to, or join.
+                if ((tile.mark == Mark.TARGET && phase == Phase.REST) || tile.mark == Mark.JOIN) {
+                    val s = slot(i, false)
+                    Box(Modifier.offset(s.x.dp, s.y.dp)) { EmptySlot(join = tile.mark == Mark.JOIN, background) }
+                }
+                // Other devices that have them too (multipoint): a still badge each.
+                if (tile.mark == Mark.HOLDS && phase == Phase.REST && i != restIndex) {
+                    val s = slot(i, false)
+                    Box(Modifier.offset(s.x.dp, s.y.dp)) { Badge(unsure = false, background) }
+                }
+            }
+
+            // The moving badge, drawn last so it flies over the tiles.
+            to?.let { end ->
+                val p = current(end, from, flight.value)
+                val waiting = phase == Phase.WAIT && flight.value >= 1f
+                val hovering = phase == Phase.FLY && flight.value >= 1f
+                val travel = if (flight.value < 1f) sin(PI * flight.value).toFloat() else 0f
+                Box(
+                    Modifier
+                        .offset(p.x.dp, (p.y + if (waiting) bobY else 0f).dp)
+                        .graphicsLayer {
+                            val s = (1f + 0.18f * travel) * if (hovering) pulse else 1f
+                            scaleX = s
+                            scaleY = s
+                            val dir = if ((from?.x ?: end.x) < end.x) 1f else -1f
+                            rotationZ = 10f * travel * dir
+                        },
+                ) { Badge(unsure = badgeUnsure, background) }
             }
         }
     }
+}
+
+/** Where the badge is [p] of the way from [from] to [to], lifted into an arc. */
+private fun current(to: Offset, from: Offset?, p: Float): Offset {
+    val a = from ?: return to
+    val x = a.x + (to.x - a.x) * p
+    val y = a.y + (to.y - a.y) * p - if (abs(to.x - a.x) > 1f) LIFT.value * sin(PI * p).toFloat() else 0f
+    return Offset(x, y)
 }
 
 @Composable
-private fun Tile(tile: StageTile, size: Dp, mini: Boolean) {
+private fun Tile(tile: StageTile, size: Dp, filled: Boolean, ringKey: Int) {
     val c = tokens
-    val shape = RoundedCornerShape(if (mini) 5.dp else 14.dp)
-    val outline = if (tile.isThis) c.accent else c.tileOutline
-    val base = Modifier.size(size).clip(shape)
-    val drawn = when {
-        tile.offline -> base.drawBehind { dashedOutline(c.tileOutline, (if (mini) 5.dp else 14.dp).toPx()) }
-        else -> base.background(c.tile).border(if (tile.isThis) 2.dp else 1.dp, outline, shape)
-    }
-    Box(drawn, contentAlignment = Alignment.Center) {
+    val shape = RoundedCornerShape(20.dp)
+    val bg by animateColorAsState(if (filled) c.accent else c.tile, tween(450), label = "tile")
+    val fg by animateColorAsState(
         when {
-            mini -> Unit
-            tile.folded > 0 -> Text("+${tile.folded}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            else -> Icon(
-                platformIcon(tile.platform),
-                contentDescription = null,
-                tint = if (tile.offline) c.tileOutline else if (tile.isThis) c.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(size * 0.5f),
+            filled -> c.onAccent
+            tile.offline -> c.tileOutline
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        tween(450), label = "icon",
+    )
+    // A ring that spreads out once when the headphones land here.
+    val ring = remember { Animatable(1f) }
+    LaunchedEffect(ringKey) {
+        if (ringKey > 0) {
+            ring.snapTo(0f)
+            ring.animateTo(1f, tween(700))
+        }
+    }
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        if (ring.value < 1f) {
+            Box(
+                Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        val s = 1f + 0.45f * ring.value
+                        scaleX = s
+                        scaleY = s
+                        alpha = 0.9f * (1f - ring.value)
+                    }
+                    .border(2.dp, c.tag, shape),
             )
+        }
+        val base = Modifier.size(size).clip(shape)
+        Box(
+            if (tile.offline && !filled) base.drawBehind {
+                drawRoundRect(
+                    c.tileOutline, cornerRadius = CornerRadius(20.dp.toPx()),
+                    style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
+                )
+            } else base.background(bg),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (tile.folded > 0) {
+                Text("+${tile.folded}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = fg)
+            } else {
+                Icon(platformIcon(tile.platform), contentDescription = null, tint = fg, modifier = Modifier.size(size * 0.44f))
+            }
         }
     }
 }
 
-private fun DrawScope.dashedOutline(color: Color, radius: Float) {
-    drawRoundRect(
-        color,
-        cornerRadius = CornerRadius(radius),
-        style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
-    )
-}
-
-/** A small open arrowhead at the end of [path], pointing along it. */
-private fun DrawScope.arrowHead(path: Path, color: Color, stroke: Float, length: Float) {
-    val measure = PathMeasure().apply { setPath(path, false) }
-    val end = measure.getPosition(measure.length)
-    val before = measure.getPosition((measure.length - length).coerceAtLeast(0f))
-    val angle = atan2(end.y - before.y, end.x - before.x)
-    val spread = 0.55f
-    val head = Path().apply {
-        moveTo(end.x - length * cos(angle - spread), end.y - length * sin(angle - spread))
-        lineTo(end.x, end.y)
-        lineTo(end.x - length * cos(angle + spread), end.y - length * sin(angle + spread))
+/** The headphones: a yellow circle with the headphones icon, ringed in the card's colour. */
+@Composable
+private fun Badge(unsure: Boolean, background: Color) {
+    val c = tokens
+    val shape = CircleShape
+    Box(
+        Modifier
+            .size(BADGE)
+            .clip(shape)
+            .background(background)
+            .border(3.dp, background, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(BADGE - 6.dp)
+                .clip(shape)
+                .let { if (unsure) it.border(2.dp, c.tag, shape) else it.background(c.tag) },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (unsure) {
+                Text("?", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.warning)
+            } else {
+                Icon(Icons.Filled.Headphones, contentDescription = null, tint = c.onTag, modifier = Modifier.size(16.dp))
+            }
+        }
     }
-    drawPath(head, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
-/** How far along the arc the headphones are, from the steps a move has reached. */
-private fun progressOf(steps: List<TransferStep>): Float = steps.fold(0.08f) { p, step ->
-    maxOf(
-        p,
-        when (step.kind) {
-            StepKind.REQUESTING_RELEASE -> 0.2f
-            StepKind.RELEASED, StepKind.PEER_NOT_CONNECTED, StepKind.DIRECT_TAKEOVER -> 0.5f
-            StepKind.CONNECTING -> 0.65f
-            StepKind.VERIFYING -> 0.85f
-            StepKind.CONNECTED, StepKind.ALREADY_CONNECTED -> 1f
-            else -> p
-        },
-    )
+/** Where the headphones would go: a dashed circle, with a plus when they'd join rather than move. */
+@Composable
+private fun EmptySlot(join: Boolean, background: Color) {
+    val c = tokens
+    Box(
+        Modifier
+            .size(BADGE)
+            .clip(CircleShape)
+            .background(background)
+            .drawBehind {
+                val r = (BADGE - 6.dp).toPx() / 2
+                drawCircle(
+                    c.accent, r, center,
+                    style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))),
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (join) Icon(Icons.Filled.Add, contentDescription = null, tint = c.accent, modifier = Modifier.size(16.dp))
+    }
 }
+
+private enum class Phase {
+    /** Not moving: the badge sits where the headphones are. */
+    REST,
+
+    /** Asking the old device to let go: the badge bobs where it is. */
+    WAIT,
+
+    /** Let go and connecting here: the badge flies over and hovers above this device. */
+    FLY,
+
+    /** Connected here: the badge settles on this device. */
+    LAND,
+}
+
+private fun phaseOf(steps: List<TransferStep>): Phase = steps.fold(Phase.WAIT) { p, step ->
+    val next = when (step.kind) {
+        StepKind.RELEASED, StepKind.PEER_NOT_CONNECTED, StepKind.DIRECT_TAKEOVER,
+        StepKind.CONNECTING, StepKind.RETRYING, StepKind.AUTO_RETRY, StepKind.VERIFYING -> Phase.FLY
+        StepKind.CONNECTED, StepKind.ALREADY_CONNECTED -> Phase.LAND
+        else -> p
+    }
+    if (next.ordinal > p.ordinal) next else p
+}
+
+private val BADGE = 30.dp
+private val LIFT = 34.dp
+private const val FLIGHT_MS = 950

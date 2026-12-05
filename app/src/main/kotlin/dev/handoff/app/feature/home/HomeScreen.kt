@@ -84,6 +84,7 @@ import dev.handoff.app.ui.PrimaryButton
 import dev.handoff.app.ui.SectionCard
 import dev.handoff.app.ui.SectionHeader
 import dev.handoff.app.ui.StageButton
+import dev.handoff.app.ui.StageView
 import dev.handoff.app.ui.StatusPill
 import dev.handoff.app.ui.SystemScreens
 import dev.handoff.app.ui.ThisDevice
@@ -365,6 +366,8 @@ private fun HeadsetCard(
                 }
                 Icon(Icons.Filled.ChevronRight, contentDescription = "Details", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            // Where the headphones are, and the move itself, as a picture.
+            StageView(stage, Modifier.fillMaxWidth().padding(top = 16.dp), steps = transfer?.steps.orEmpty().takeIf { o.transferRunning }.orEmpty())
             when {
                 o.transferRunning -> Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     StepBar(transfer?.steps.orEmpty())

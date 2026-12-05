@@ -170,7 +170,7 @@ fun TransferScreen(
             stage?.let { s ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(s.status, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = toneColor(s.statusTone))
-                    StageView(s, Modifier.fillMaxWidth(), steps = t?.steps.orEmpty().takeIf { result == null }.orEmpty())
+                    StageView(s, Modifier.fillMaxWidth(), steps = t?.steps.orEmpty().takeIf { result == null }.orEmpty(), background = MaterialTheme.colorScheme.background)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
