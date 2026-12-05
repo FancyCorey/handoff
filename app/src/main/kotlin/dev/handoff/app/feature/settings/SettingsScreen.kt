@@ -2,6 +2,7 @@ package dev.handoff.app.feature.settings
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,6 +14,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +68,7 @@ import dev.handoff.app.ads.AdPrivacySettings
 import dev.handoff.app.edition.Edition
 import dev.handoff.app.identity.KeystoreIdentityProvider
 import dev.handoff.app.persistence.AppSettings
+import dev.handoff.app.persistence.Appearance
 import dev.handoff.app.persistence.SettingsRepository
 import dev.handoff.app.service.HandoffService
 import dev.handoff.app.service.Notifications
@@ -109,6 +114,18 @@ class SettingsViewModel(
     fun setNearby(value: Boolean) = viewModelScope.launch { settings.setNearbyEnabled(value) }
     fun setAutoMode(mode: AutoSwitchMode) = viewModelScope.launch { settings.setAutoSwitchMode(mode) }
     fun setPreferred(id: LogicalDeviceId?) = viewModelScope.launch { settings.setPreferredDevice(id) }
+
+    /** Saves the choice, then hands it to Android, which recreates the screen in the new look. */
+    fun setAppearance(value: Appearance) = viewModelScope.launch {
+        settings.setAppearance(value)
+        context.getSystemService(UiModeManager::class.java).setApplicationNightMode(
+            when (value) {
+                Appearance.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                Appearance.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                Appearance.DARK -> UiModeManager.MODE_NIGHT_YES
+            },
+        )
+    }
 }
 
 @Composable
@@ -136,6 +153,31 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, vm: SettingsVi
     HandoffScaffold(title = "Settings", onBack = onBack) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             IdentityCard(name, vm.keyFingerprint) { editingName = name }
+
+            SectionLabel("Appearance")
+            SectionCard {
+                // With "Same as this phone" chosen, the app's night mode is the device's, so this reads the device.
+                val deviceDark = isSystemInDarkTheme()
+                val device = ThisDevice.noun(context)
+                listOf(
+                    Appearance.SYSTEM to "Same as this $device",
+                    Appearance.LIGHT to "Always light",
+                    Appearance.DARK to "Always dark",
+                ).forEach { (value, label) ->
+                    val note = if (value == Appearance.SYSTEM && s.appearance == Appearance.SYSTEM) {
+                        if (deviceDark) "Dark now. Switches to light when the $device does." else "Light now. Switches to dark when the $device does."
+                    } else {
+                        null
+                    }
+                    ListItem(
+                        headlineContent = { Text(label) },
+                        supportingContent = note?.let { { Text(it) } },
+                        leadingContent = { RadioButton(selected = s.appearance == value, onClick = null) },
+                        colors = listColors,
+                        modifier = Modifier.selectable(selected = s.appearance == value, role = Role.RadioButton) { vm.setAppearance(value) },
+                    )
+                }
+            }
 
             SectionLabel("When ${HandoffTexts.meInSentence} is locked")
             SectionCard {

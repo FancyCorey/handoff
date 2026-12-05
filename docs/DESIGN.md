@@ -58,7 +58,7 @@ Pill colours mean one thing each: teal = elsewhere and can come here, green = he
   4. **Share a report**, saying what it includes, then **Technical details** folded away for developers.
   Show an Android codec snapshot by headset in Technical details, and refresh it when a report is shared. Keep playback and app actions by time in the Bluetooth log. Distinguish a current Android codec readback from the last codec broadcast.
   A tip unrelated to any failure (choose Stay reachable) appears only when nothing is wrong. Words are plain: "isn't answering" not "offline", "set up in Bluetooth" not "paired", "near the clock" not "tray".
-- **Settings:** identity card at the top (tile, name, key), then grouped cards. Choices with consequences are side-by-side options with one sentence: *When this phone is locked* (Only while open / Stay reachable) and *When something starts playing here* (Off / Ask me / Move here). **Help and diagnostics** lives in Settings.
+- **Settings:** identity card at the top (tile, name, key), then grouped cards. **Appearance** comes first: three radio rows, *Same as this phone* (the default, with "Light now. Switches to dark when the phone does."), *Always light*, *Always dark*. It uses Android's per-app night mode, so the splash screen and system bars follow it and the screen redraws at once. Choices with consequences are side-by-side options with one sentence: *When this phone is locked* (Only while open / Stay reachable) and *When something starts playing here* (Off / Ask me / Move here). **Help and diagnostics** lives in Settings.
 - **Device label follows the platform:** "This phone", "This tablet", "This PC". Never "This device".
 
 ## Words

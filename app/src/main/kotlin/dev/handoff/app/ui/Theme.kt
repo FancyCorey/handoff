@@ -136,4 +136,7 @@ object ThisDevice {
     fun platform(context: Context): String = if (tablet(context)) Platforms.ANDROID_TABLET else Platforms.ANDROID_PHONE
 
     fun label(context: Context): String = if (tablet(context)) "This tablet" else "This phone"
+
+    /** "phone" or "tablet", for sentences. */
+    fun noun(context: Context): String = if (tablet(context)) "tablet" else "phone"
 }
