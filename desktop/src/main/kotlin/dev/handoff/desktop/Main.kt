@@ -95,14 +95,19 @@ fun main(args: Array<String>) {
             tooltip = preferred?.let { "Handoff · ${it.device.displayName}: ${HandoffTexts.whereConnected(it.holders, HandoffTexts.me)}" } ?: "Handoff",
             onAction = { windowVisible = true },
             menu = {
-                if (preferred != null && preferred.device.localDeviceId != null && !preferred.connectedHere) {
-                    Item("Move ${preferred.device.displayName} here", onClick = {
-                        app.moveHere(preferred.device.logicalId, TransferTrigger.QUICK_SETTINGS_TILE) { result ->
+                // Every pair that can come here, the preferred one first: a move is one click from the tray.
+                val movable = devices.filter { it.device.localDeviceId != null && !it.connectedHere }
+                    .sortedByDescending { it.device.logicalId.value == settings.preferredDevice }
+                movable.forEach { d ->
+                    Item("Move ${d.device.displayName} here", onClick = {
+                        app.moveHere(d.device.logicalId, TransferTrigger.QUICK_SETTINGS_TILE) { result ->
                             tray.sendNotification(Notification("Handoff", HandoffTexts.result(result)))
                         }
                     })
-                    Separator()
                 }
+                if (movable.isNotEmpty()) Separator()
+                // Volume and the output device are Windows' own: open its Sound page rather than copy it.
+                Item("Sound settings", onClick = { openWindowsSound() })
                 Item("Open Handoff", onClick = { windowVisible = true })
                 Item("Quit", onClick = ::quit)
             },
@@ -386,4 +391,8 @@ private fun diagnostics(app: DesktopApp, devices: List<DeviceOverview>): String 
         app.events.events.value.takeLast(120).forEach { appendLine("${time.format(Date(it.atMs))} ${it.format()}") }
     }
     return Redaction.scrub(text)
+}
+
+private fun openWindowsSound() {
+    runCatching { ProcessBuilder("cmd", "/c", "start", "", "ms-settings:sound").start() }
 }

@@ -33,23 +33,27 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.Image as SkiaImage
 
-/** Brand colours, taken from the logo gradient (see docs/brand). */
+/** Brand colours from the logo (see docs/brand). Kept the same as the Android app's Theme.kt. */
 object Brand {
-    val Indigo = Color(0xFF4F46E5)
-    val DeepIndigo = Color(0xFF312E81)
-    val Lavender = Color(0xFFA5B4FC)
+    val Teal = Color(0xFF2B6676)
+    val DeepTeal = Color(0xFF173C46)
+    val LightTeal = Color(0xFF9ED2DE)
     val Success = Color(0xFF1E9E61)
-    val gradient = Brush.linearGradient(listOf(Indigo, DeepIndigo))
+    val gradient = Brush.linearGradient(listOf(Teal, DeepTeal))
 }
 
-/** The stage and status colours from the token table in docs/DESIGN.md. */
+/** The move picture and status colours from the token table in docs/DESIGN.md. */
 @Immutable
 data class HandoffColors(
-    val stage: Color,
+    /** A device tile at rest. */
     val tile: Color,
+    /** Dashed outline and icon of a device that can't be reached. */
     val tileOutline: Color,
-    val dot: Color,
+    /** The headphones badge: the one yellow thing, it marks where the headphones are. */
+    val tag: Color,
+    val onTag: Color,
     val accent: Color,
+    val onAccent: Color,
     val accentSoft: Color,
     val onAccentSoft: Color,
     val warning: Color,
@@ -57,27 +61,29 @@ data class HandoffColors(
 )
 
 private val LightTokens = HandoffColors(
-    stage = Color(0xFFEEF0F6),
-    tile = Color(0xFFFFFFFF),
-    tileOutline = Color(0xFFD3D6E2),
-    dot = Color(0xFF1D1F27),
-    accent = Color(0xFF4F46E5),
-    accentSoft = Color(0xFFE7E5FF),
-    onAccentSoft = Color(0xFF4338CA),
-    warning = Color(0xFFA14F00),
-    online = Color(0xFF1E9E61),
+    tile = Color(0xFFE4ECEE),
+    tileOutline = Color(0xFF8FA3A8),
+    tag = Color(0xFFF2B134),
+    onTag = Color(0xFF3B2A00),
+    accent = Color(0xFF1E4A57),
+    onAccent = Color.White,
+    accentSoft = Color(0xFFD3E6EB),
+    onAccentSoft = Color(0xFF12343E),
+    warning = Color(0xFF8A5A00),
+    online = Color(0xFF2F6B4D),
 )
 
 private val DarkTokens = HandoffColors(
-    stage = Color(0xFF23253A),
-    tile = Color(0xFF2F3250),
-    tileOutline = Color(0xFF4A4E70),
-    dot = Color(0xFFFFFFFF),
-    accent = Color(0xFF8B85FF),
-    accentSoft = Color(0xFF2E2B66),
-    onAccentSoft = Color(0xFFC7C4FF),
-    warning = Color(0xFFFFB366),
-    online = Color(0xFF4FD18B),
+    tile = Color(0xFF22363C),
+    tileOutline = Color(0xFF5E777E),
+    tag = Color(0xFFF2B134),
+    onTag = Color(0xFF3B2A00),
+    accent = Color(0xFF8CC6D4),
+    onAccent = Color(0xFF0B2830),
+    accentSoft = Color(0xFF1F3E47),
+    onAccentSoft = Color(0xFFCFE7EE),
+    warning = Color(0xFFF2C46B),
+    online = Color(0xFF8FD3AE),
 )
 
 val LocalHandoffColors = staticCompositionLocalOf { LightTokens }
@@ -87,52 +93,52 @@ val tokens: HandoffColors @Composable get() = LocalHandoffColors.current
 
 private val Light = lightColorScheme(
     primary = LightTokens.accent,
-    onPrimary = Color.White,
+    onPrimary = LightTokens.onAccent,
     primaryContainer = LightTokens.accentSoft,
     onPrimaryContainer = LightTokens.onAccentSoft,
-    secondary = Color(0xFF5B5BD6),
+    secondary = Color(0xFF2A6474),
     secondaryContainer = LightTokens.accentSoft,
     onSecondaryContainer = LightTokens.onAccentSoft,
     tertiary = LightTokens.warning,
-    tertiaryContainer = Color(0xFFFFE9CC),
-    onTertiaryContainer = Color(0xFF4A2400),
-    background = Color(0xFFF7F8FB),
-    onBackground = Color(0xFF1D1F27),
-    surface = Color(0xFFF7F8FB),
-    onSurface = Color(0xFF1D1F27),
-    onSurfaceVariant = Color(0xFF5D6275),
+    tertiaryContainer = Color(0xFFFBEBC8),
+    onTertiaryContainer = Color(0xFF3B2A00),
+    background = Color(0xFFEEF2F3),
+    onBackground = Color(0xFF14262C),
+    surface = Color(0xFFEEF2F3),
+    onSurface = Color(0xFF14262C),
+    onSurfaceVariant = Color(0xFF4A5E64),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color.White,
     surfaceContainer = Color.White,
-    surfaceContainerHigh = Color(0xFFF1F2F7),
-    surfaceContainerHighest = Color(0xFFE8EAF1),
+    surfaceContainerHigh = Color(0xFFE4ECEE),
+    surfaceContainerHighest = Color(0xFFD9E3E6),
     outline = LightTokens.accent,
-    outlineVariant = Color(0xFFD3D6E2),
+    outlineVariant = Color(0xFFD6E0E2),
 )
 
 private val Dark = darkColorScheme(
     primary = DarkTokens.accent,
-    onPrimary = Color(0xFF14123A),
+    onPrimary = DarkTokens.onAccent,
     primaryContainer = DarkTokens.accentSoft,
     onPrimaryContainer = DarkTokens.onAccentSoft,
-    secondary = Color(0xFFA5B4FC),
+    secondary = Color(0xFF9ED2DE),
     secondaryContainer = DarkTokens.accentSoft,
     onSecondaryContainer = DarkTokens.onAccentSoft,
     tertiary = DarkTokens.warning,
-    tertiaryContainer = Color(0xFF4A2D0A),
-    onTertiaryContainer = Color(0xFFFFDDB8),
-    background = Color(0xFF121318),
-    onBackground = Color(0xFFE8E9F2),
-    surface = Color(0xFF121318),
-    onSurface = Color(0xFFE8E9F2),
-    onSurfaceVariant = Color(0xFFA3A7BD),
-    surfaceContainerLowest = Color(0xFF1B1C24),
-    surfaceContainerLow = Color(0xFF1B1C24),
-    surfaceContainer = Color(0xFF1B1C24),
-    surfaceContainerHigh = Color(0xFF23253A),
-    surfaceContainerHighest = Color(0xFF2F3250),
+    tertiaryContainer = Color(0xFF3A2E12),
+    onTertiaryContainer = Color(0xFFFBE3B0),
+    background = Color(0xFF0E1A1E),
+    onBackground = Color(0xFFE3ECEE),
+    surface = Color(0xFF0E1A1E),
+    onSurface = Color(0xFFE3ECEE),
+    onSurfaceVariant = Color(0xFFA6B8BD),
+    surfaceContainerLowest = Color(0xFF16262B),
+    surfaceContainerLow = Color(0xFF16262B),
+    surfaceContainer = Color(0xFF16262B),
+    surfaceContainerHigh = Color(0xFF22363C),
+    surfaceContainerHighest = Color(0xFF2C4148),
     outline = DarkTokens.accent,
-    outlineVariant = Color(0xFF3A3D57),
+    outlineVariant = Color(0xFF2C4148),
 )
 
 @Composable
@@ -159,7 +165,7 @@ object Resources {
 @Composable
 fun Logo(size: Dp, onBrand: Boolean = false) {
     if (onBrand) {
-        // On the indigo header the full icon would blend in: show the mark on a soft backing instead.
+        // On the teal header the full icon would blend in: show the mark on a soft backing instead.
         Box(
             Modifier.size(size).clip(RoundedCornerShape(size * 0.24f)).background(Color.White.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,

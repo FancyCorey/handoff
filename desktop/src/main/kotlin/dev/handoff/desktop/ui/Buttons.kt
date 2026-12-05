@@ -56,7 +56,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
-/** A secondary action with a light indigo fill. [compact] is the 40 dp version inside small cards. */
+/** A secondary action with a light teal fill. [compact] is the 40 dp version inside small cards. */
 @Composable
 fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, compact: Boolean = false) {
     FilledTonalButton(onClick = onClick, modifier = if (compact) modifier.height(40.dp) else modifier.fillMaxWidth().height(48.dp)) {
@@ -64,7 +64,7 @@ fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     }
 }
 
-/** A secondary action with an indigo border. */
+/** A secondary action with a teal border. */
 @Composable
 fun OutlineButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     OutlinedButton(

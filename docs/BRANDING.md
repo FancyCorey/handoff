@@ -34,7 +34,7 @@ The generator measures the glyph's outer edges (strokes included), then places i
 | Status bar, notifications, Quick Settings tile | 16–24 dp | Reads as headphones with an arrow |
 | Windows title bar, taskbar, tray | 16–32 px | Clear on light and dark taskbars |
 
-Rules for using it: keep the proportions and the two tones; on busy backgrounds use the full icon (with its indigo square), and where only one colour is possible use the single-colour mark. It must not be combined with Apple, Google or Bluetooth logos.
+Rules for using it: keep the proportions and the two tones; on busy backgrounds use the full icon (with its teal square), and where only one colour is possible use the single-colour mark. It must not be combined with Apple, Google or Bluetooth logos.
 
 ## Where the logo lives
 
