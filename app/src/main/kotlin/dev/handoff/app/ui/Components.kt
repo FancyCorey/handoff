@@ -70,7 +70,10 @@ fun HandoffScaffold(
 ) {
     Scaffold(
         topBar = {
+            // The bar lines up with the content column below it, not the edges of a wide screen.
+            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
             TopAppBar(
+                modifier = Modifier.widthIn(max = MAX_CONTENT_WIDTH),
                 title = { Text(title, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     if (onBack != null) {
@@ -82,6 +85,7 @@ fun HandoffScaffold(
                 actions = { actions() },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
+            }
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
@@ -191,14 +195,18 @@ fun StatusPill(text: String, tone: dev.handoff.core.stage.Tone, modifier: Modifi
 /** The branded header on Home: the mark, "Handoff", this device's name, and actions. */
 @Composable
 fun BrandHeader(title: String, subtitle: String, actions: @Composable () -> Unit) {
+    // The gradient runs edge to edge; the logo and actions line up with the content column below.
     Box(
         Modifier
             .fillMaxWidth()
             .background(Brand.gradient)
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 18.dp),
+            .windowInsetsPadding(WindowInsets.statusBars),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.widthIn(max = MAX_CONTENT_WIDTH).fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Logo(44.dp, onBrand = true)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

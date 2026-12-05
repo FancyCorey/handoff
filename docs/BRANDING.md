@@ -21,6 +21,8 @@ It replaced the earlier marks (headphones with a small yellow arrow, then an H w
 
 Every logo file is generated from one geometry by [`tools/IconGen.java`](../tools/IconGen.java): the SVG master and mark, all Android vector drawables, the PNG and ICO files and the Play Store icon. To change the logo, change the constants there and run `java tools/IconGen.java` from the repository root. Don't edit the generated files.
 
+The generator measures the glyph's outer edges (strokes included) and puts their centre in the middle of every canvas: the launcher and rounded-square icons, the header tile, the tile and mono-mark crops, and the PNG and ICO files. Never centre it on a hand-picked point. An earlier fixed centre sat 3 grid units below the drawing and left the glyph visibly high in the header tile.
+
 ### Checked where it's used
 
 | Where | Size | Result |
@@ -28,7 +30,7 @@ Every logo file is generated from one geometry by [`tools/IconGen.java`](../tool
 | README, Play Store icon | 120–512 px | Clear |
 | Android launcher (adaptive, circle mask), light and dark wallpapers | 48 dp | Clear; balanced in the mask |
 | Android 13+ themed icons (monochrome layer) | 48 dp | Clear in light and dark themes |
-| In-app header (mark on a soft backing) | 44 dp | Clear on indigo, light and dark theme |
+| In-app header (mark on a soft backing) | 44 dp | Clear on teal, light and dark theme; centred in the tile |
 | Status bar, notifications, Quick Settings tile | 16–24 dp | Reads as headphones with an arrow |
 | Windows title bar, taskbar, tray | 16–32 px | Clear on light and dark taskbars |
 

@@ -5,8 +5,8 @@
     android:height="48dp"
     android:viewportWidth="68.00"
     android:viewportHeight="68.00">
-    <group android:translateX="-20.00" android:translateY="-21.50">
-        <group android:pivotX="54.00" android:pivotY="55.50" android:scaleX="1.00" android:scaleY="1.00">
+    <group android:translateX="-20.00" android:translateY="-18.49">
+        <group android:pivotX="54.00" android:pivotY="52.49" android:translateX="0.00" android:translateY="0.00" android:scaleX="1.00" android:scaleY="1.00">
             <path
                 android:pathData="M28.00,61.50 A22.00,22.00 0 0 1 52.50,39.64"
                 android:strokeWidth="9.00"

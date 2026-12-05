@@ -6,6 +6,8 @@ import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Arc2D;
+import java.awt.geom.Area;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
@@ -51,14 +53,26 @@ public class IconGen {
     static final double RIGHT_START = 302;      // where the right half's band begins
     static final double CUP_W = SW * 1.5, CUP_H = 20;
 
-    /** Optical centre of the drawing, used to centre scaling and crops (tile, mono mark). */
-    static final double CX = 54, CY = 55.5;
+    /**
+     * Centre of the drawing's outer edges (strokes included), measured from the geometry in main().
+     * Every output puts this point at the middle of its canvas: the 108 grid's (54, 54), or the
+     * middle of the 68-unit crop for the tile and mono mark. A hand-picked centre drifted from the
+     * drawing when its proportions changed, leaving the glyph high in the tile.
+     */
+    static double CX, CY;
+
+    /** Middle of the 108 grid: where the glyph's centre lands in the launcher and rounded-square icons. */
+    static final double MID = 54;
 
     /** Glyph size in the rounded-square icon, and in the launcher's adaptive foreground (66 dp safe zone). */
     static final double ICON_SCALE = 1.12, LAUNCHER_SCALE = 0.84;
 
     public static void main(String[] args) throws Exception {
         Geometry g = new Geometry();
+        Rectangle2D box = glyphArea(g).getBounds2D();
+        CX = box.getCenterX();
+        CY = box.getCenterY();
+        System.out.printf(Locale.ROOT, "glyph %.2f x %.2f, centred on (%.2f, %.2f)%n", box.getWidth(), box.getHeight(), CX, CY);
         write("docs/brand/handoff-logo.svg", svgLogo(g));
         write("docs/brand/handoff-mark.svg", svgMark(g));
         String res = "app/src/main/res/drawable/";
@@ -147,7 +161,7 @@ public class IconGen {
             + "      <stop offset=\"0\" stop-color=\"" + css(TOP) + "\"/>\n      <stop offset=\"1\" stop-color=\"" + css(BOTTOM) + "\"/>\n"
             + "    </linearGradient>\n  </defs>\n"
             + "  <rect width=\"108\" height=\"108\" rx=\"24\" fill=\"url(#bg)\"/>\n"
-            + "  <g transform=\"translate(" + n(CX) + " " + n(CY) + ") scale(" + n(ICON_SCALE) + ") translate(" + n(-CX) + " " + n(-CY) + ")\">\n"
+            + "  <g transform=\"translate(" + n(MID) + " " + n(MID) + ") scale(" + n(ICON_SCALE) + ") translate(" + n(-CX) + " " + n(-CY) + ")\">\n"
             + svgGlyph(g, css(FROM), css(TO)) + "  </g>\n</svg>\n";
     }
 
@@ -192,7 +206,10 @@ public class IconGen {
                 .append(gradientAttr()).append("    </path>\n");
         }
         s.append("    <group android:translateX=\"").append(n(-vx)).append("\" android:translateY=\"").append(n(-vy)).append("\">\n");
+        // Scaled about the glyph's centre, then moved so that centre lands in the middle of the viewport.
+        double shiftX = vx + viewport / 2 - CX, shiftY = vy + viewport / 2 - CY;
         s.append("        <group android:pivotX=\"").append(n(CX)).append("\" android:pivotY=\"").append(n(CY))
+            .append("\" android:translateX=\"").append(n(shiftX)).append("\" android:translateY=\"").append(n(shiftY))
             .append("\" android:scaleX=\"").append(n(scale)).append("\" android:scaleY=\"").append(n(scale)).append("\">\n");
         String line = "                android:strokeWidth=\"" + n(SW) + "\"\n                android:strokeLineCap=\"round\"\n";
         s.append("            <path\n                android:pathData=\"").append(g.leftArc()).append("\"\n").append(line)
@@ -222,7 +239,7 @@ public class IconGen {
         else gr.fillRect(0, 0, size, size);
         AffineTransform t = new AffineTransform();
         t.scale(size / 108.0, size / 108.0);
-        t.translate(CX, CY);
+        t.translate(MID, MID);
         t.scale(glyphScale, glyphScale);
         t.translate(-CX, -CY);
         gr.transform(t);
@@ -242,6 +259,20 @@ public class IconGen {
         drawGlyph(gr, g);
         gr.dispose();
         return img;
+    }
+
+    /** Everything the glyph paints, as one area, so its true edges can be measured. */
+    static Area glyphArea(Geometry g) {
+        BasicStroke line = new BasicStroke((float) SW, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+        BasicStroke round = new BasicStroke((float) HEAD_ROUND, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+        Shape head = poly(g.tip, g.barb1, g.notch, g.barb2);
+        Area a = new Area(line.createStrokedShape(arc(C1, 180, g.leftEndDeg)));
+        a.add(new Area(cup(g.leftCup)));
+        a.add(new Area(head));
+        a.add(new Area(round.createStrokedShape(head)));
+        a.add(new Area(line.createStrokedShape(arc(C2, RIGHT_START, 360))));
+        a.add(new Area(cup(g.rightCup)));
+        return a;
     }
 
     static void drawGlyph(Graphics2D gr, Geometry g) {
