@@ -1,6 +1,7 @@
 package dev.handoff.app
 
 import android.app.Application
+import dev.handoff.app.audio.AudioHub
 import dev.handoff.app.di.appModule
 import dev.handoff.app.di.editionModule
 import dev.handoff.app.runtime.PlaybackCodecSettings
@@ -25,5 +26,7 @@ class HandoffApplication : Application() {
         // Observe Bluetooth and apply any saved codec preferences once a paired device connects.
         get<AndroidBluetoothAudioController>().start()
         get<PlaybackCodecSettings>().start()
+        // The audio hub follows the runtime: on while Handoff is open or staying reachable.
+        get<AudioHub>()
     }
 }

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.handoff.core.audio.AudioRules
 import dev.handoff.core.handoff.AutoSwitchMode
 import dev.handoff.core.model.BluetoothDeviceId
 import dev.handoff.core.model.LogicalDeviceId
@@ -36,6 +37,8 @@ data class AppSettings(
     val nearbyEnabled: Boolean = true,
     /** Local Bluetooth bonds for which the user chose Prefer SBC. Never shared with peers. */
     val preferSbc: Set<BluetoothDeviceId> = emptySet(),
+    /** The audio hub's rules for this device. Never shared with peers. */
+    val audioRules: AudioRules = AudioRules(),
 )
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -64,6 +67,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         movesDone = p[MOVES_DONE] ?: 0,
         nearbyEnabled = p[NEARBY] ?: true,
         preferSbc = p[PREFER_SBC].orEmpty().mapTo(mutableSetOf(), ::BluetoothDeviceId),
+        audioRules = AudioRules.decode(p[AUDIO_RULES]),
         autoSwitchMode = p[AUTO_MODE]?.let { runCatching { AutoSwitchMode.valueOf(it) }.getOrNull() } ?: AutoSwitchMode.OFF,
     )
 
@@ -78,6 +82,10 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val address = device.address.uppercase()
         val current = it[PREFER_SBC].orEmpty()
         it[PREFER_SBC] = if (value) current + address else current - address
+    }
+    /** Changes the audio rules in one step, so quick edits from two controls can't undo each other. */
+    suspend fun updateAudioRules(change: (AudioRules) -> AudioRules) = store.edit {
+        it[AUDIO_RULES] = change(AudioRules.decode(it[AUDIO_RULES])).encode()
     }
     suspend fun setMovesDone(value: Int) {
         store.edit { it[MOVES_DONE] = value }
@@ -97,5 +105,6 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val MOVES_DONE = intPreferencesKey("moves_done")
         val NEARBY = booleanPreferencesKey("nearby_enabled")
         val PREFER_SBC = stringSetPreferencesKey("prefer_sbc_addresses")
+        val AUDIO_RULES = stringPreferencesKey("audio_rules")
     }
 }

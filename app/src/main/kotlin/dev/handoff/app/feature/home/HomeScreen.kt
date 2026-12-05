@@ -67,6 +67,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dev.handoff.app.ads.HomeAdSlot
+import dev.handoff.app.audio.AudioHub
+import dev.handoff.app.audio.PairedAudio
+import dev.handoff.app.service.HandoffService
+import dev.handoff.core.audio.AudioRules
 import dev.handoff.app.identity.KeystoreIdentityProvider
 import dev.handoff.app.persistence.SettingsRepository
 import dev.handoff.app.runtime.HandoffActions
@@ -120,7 +124,8 @@ class HomeViewModel(
     identity: KeystoreIdentityProvider,
     updates: UpdateService,
     stages: StageRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
+    private val hub: AudioHub,
 ) : ViewModel() {
     val update: StateFlow<String?> = updates.newerVersion
     val devices: StateFlow<List<DeviceOverview>> = overview.devices
@@ -134,6 +139,24 @@ class HomeViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun onNearbyAllowed() = runtime.reconcileNearby()
+
+    val audioRules: StateFlow<AudioRules> = settings.settings.map { it.audioRules }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AudioRules())
+    val reachable: StateFlow<Boolean> = settings.settings.map { it.backgroundEnabled }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+    val media: StateFlow<Int> = hub.media
+
+    fun pairedAudio(): List<PairedAudio> = hub.pairedAudioDevices()
+    fun setMedia(percent: Int) = hub.setMedia(percent)
+    fun updateRules(change: (AudioRules) -> AudioRules) {
+        viewModelScope.launch { settings.updateAudioRules(change) }
+    }
+    fun turnOnReachable(context: android.content.Context) {
+        viewModelScope.launch {
+            settings.setBackgroundEnabled(true)
+            HandoffService.start(context)
+        }
+    }
 
     fun cancel(id: LogicalDeviceId) {
         actions.cancel(id)
@@ -182,6 +205,11 @@ fun HomeScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { otherCopy = OtherCopies.testBuildInstalled(context) }
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
+    val rules by vm.audioRules.collectAsStateWithLifecycle()
+    val reachable by vm.reachable.collectAsStateWithLifecycle()
+    val media by vm.media.collectAsStateWithLifecycle()
+    var paired by remember { mutableStateOf(emptyList<PairedAudio>()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { paired = vm.pairedAudio() }
 
     // The Quick Settings headphones come first; every pair gets the same card.
     val ordered = devices.sortedByDescending { it.device.logicalId == preferred }
@@ -293,6 +321,18 @@ fun HomeScreen(
                             Notice(HandoffTexts.DIRECT_TITLE, HandoffTexts.DIRECT_HELP, "Hotspot settings") { SystemScreens.hotspot(context) }
                         }
                     }
+
+                    // The audio hub: everything about this device's sound, below the rest.
+                    audioHub(
+                        rules = rules,
+                        media = media,
+                        reachable = reachable,
+                        paired = paired,
+                        headphones = devices.map { HubHeadphones(it.device.logicalId.value, it.device.displayName, it.device.localDeviceId?.address) },
+                        onTurnOnReachable = { vm.turnOnReachable(context.applicationContext) },
+                        onMedia = vm::setMedia,
+                        onRules = { change -> vm.updateRules(change); paired = vm.pairedAudio() },
+                    )
                 }
             }
             // Google Play edition only: one banner below the list. Nothing in the GitHub edition.

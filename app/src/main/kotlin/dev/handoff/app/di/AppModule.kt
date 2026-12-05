@@ -28,6 +28,7 @@ import dev.handoff.app.persistence.PrefsCompatibilityStore
 import dev.handoff.app.persistence.RoomLogicalDeviceRepository
 import dev.handoff.app.persistence.RoomTransferHistory
 import dev.handoff.app.persistence.RoomTrustedPeerRepository
+import dev.handoff.app.audio.AudioHub
 import dev.handoff.app.persistence.SettingsRepository
 import dev.handoff.app.runtime.HandoffActions
 import dev.handoff.app.runtime.HandoffRuntime
@@ -230,6 +231,7 @@ val appModule = module {
         )
     }
     single { HandoffActions(get(APP_SCOPE), get(), get(), get()) }
+    single { AudioHub(androidContext(), get(), get(), get(), get(APP_SCOPE)) }
     single {
         val settings = get<SettingsRepository>()
         MoveCount(get(APP_SCOPE), get(), load = { settings.current().movesDone }, save = settings::setMovesDone)
@@ -270,7 +272,7 @@ val appModule = module {
 
     // Screens
     viewModel { SetupViewModel(androidContext(), get(), get(), get()) }
-    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { params -> DeviceDetailViewModel(params.get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { MapDeviceViewModel(get(), get(), get(), get(), get()) }
     viewModel { PeersViewModel(get(), get(), get(), get(), get()) }
