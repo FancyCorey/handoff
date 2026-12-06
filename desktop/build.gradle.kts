@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
 }
 
-val appVersion = "0.9.0"
+val appVersion = "0.9.1"
 group = "dev.handoff"
 version = appVersion
 

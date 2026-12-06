@@ -121,7 +121,7 @@ Yellow means one thing: where the headphones are. Nothing else in the app uses i
 
 ### Colours from the phone
 
-On Android 12 and later Handoff takes the phone's own palette (its wallpaper colours, Samsung's Colour palette, or any theme that sets the system colours) unless the person chose *Handoff teal*. Older Android, the Windows app, the launcher icon and the logo stay teal.
+On Android 12 and later Handoff takes the phone's own palette (its wallpaper colours, Samsung's Colour palette, or any theme that sets the system colours) unless the person chose *Handoff teal*. Older Android, the Windows app, the launcher icon and the logo stay teal. So does any device that doesn't really fill the palette: on Android 12 only the makers on Google's own list do (Android 13 requires it of every certified device), and a palette still at Android's stock values counts as unfilled. There the Colours choice isn't shown.
 
 - What follows the phone: the page, cards, device tiles, the accent (filled buttons, outlines, the tile holding the headphones), the tonal accent, and the Home header's gradient (the accent's 600 tone into its 800 tone, white on top, the same depth as teal's).
 - The layout stays Handoff's: cards one step lighter than the page (white in light mode), the accent as the outline colour.

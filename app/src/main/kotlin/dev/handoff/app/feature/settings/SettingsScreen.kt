@@ -183,7 +183,7 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, vm: SettingsVi
             }
 
             // Android 12 and later give apps the colours of the wallpaper or theme (Samsung's colour palette too).
-            if (HandoffColors.phoneColoursAvailable) {
+            if (HandoffColors.phoneColoursAvailable(context)) {
                 SectionLabel("Colours")
                 SectionCard {
                     val device = ThisDevice.noun(context)

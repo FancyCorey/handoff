@@ -48,8 +48,31 @@ data class HandoffColors(
     val brand: Brush = Brand.gradient,
 ) {
     companion object {
-        /** Android 12 and later hand apps the wallpaper's or theme's colours. */
-        val phoneColoursAvailable: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        /**
+         * Whether this device really hands apps its wallpaper's or theme's colours. Android 13
+         * requires it of every certified device; on Android 12 only these makers did (the list
+         * Google's Material library uses). And a palette still at Android's stock values means
+         * the maker left it unfilled: Handoff stays teal rather than show Android's default blue.
+         */
+        fun phoneColoursAvailable(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU &&
+                Build.MANUFACTURER.lowercase() !in ANDROID_12_MAKERS && Build.BRAND.lowercase() !in ANDROID_12_MAKERS
+            ) {
+                return false
+            }
+            val accent = context.getColor(android.R.color.system_accent1_500) to context.getColor(android.R.color.system_accent1_600)
+            return accent !in STOCK_PALETTES
+        }
+
+        private val ANDROID_12_MAKERS = setOf(
+            "fcnt", "google", "hmd global", "infinix", "infinix mobility limited", "itel", "kyocera", "lenovo", "lge",
+            "meizu", "motorola", "nothing", "oneplus", "oppo", "realme", "robolectric", "samsung", "sharp", "shift",
+            "sony", "tcl", "tecno", "tecno mobile limited", "vivo", "wingtech", "xiaomi",
+        )
+
+        /** Android's own accent1 500/600 when nothing filled the palette (read from the SDK's android.jar). */
+        private val STOCK_PALETTES = setOf(0xFF6076AC.toInt() to 0xFF475D92.toInt())
     }
 }
 
@@ -143,7 +166,7 @@ private val Dark = darkColorScheme(
 fun HandoffTheme(phoneColours: Boolean, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
-    val (scheme, colors) = if (phoneColours && HandoffColors.phoneColoursAvailable) {
+    val (scheme, colors) = if (phoneColours && HandoffColors.phoneColoursAvailable(context)) {
         phoneTheme(context, dark)
     } else if (dark) {
         Dark to DarkTokens
