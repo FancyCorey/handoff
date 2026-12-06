@@ -1,9 +1,14 @@
 package dev.handoff.app.ui
 
 import android.content.Context
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,6 +16,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import dev.handoff.core.handoff.Platforms
 
 /** Brand colours from the logo (see docs/brand). Shared look with the Windows app. */
@@ -38,7 +44,14 @@ data class HandoffColors(
     val onAccentSoft: Color,
     val warning: Color,
     val online: Color,
-)
+    /** The Home header and hero circles, with white on top. */
+    val brand: Brush = Brand.gradient,
+) {
+    companion object {
+        /** Android 12 and later hand apps the wallpaper's or theme's colours. */
+        val phoneColoursAvailable: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    }
+}
 
 private val LightTokens = HandoffColors(
     tile = Color(0xFFE4ECEE),
@@ -121,12 +134,60 @@ private val Dark = darkColorScheme(
     outlineVariant = Color(0xFF2C4148),
 )
 
+/**
+ * Handoff teal, or with [phoneColours] (Android 12+) the device's own palette from its wallpaper
+ * or theme. Only the brand surfaces follow the device: the yellow headphones badge, Online green
+ * and warnings keep their meaning in every palette. docs/DESIGN.md, "Colours".
+ */
 @Composable
-fun HandoffTheme(content: @Composable () -> Unit) {
+fun HandoffTheme(phoneColours: Boolean, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    CompositionLocalProvider(LocalHandoffColors provides if (dark) DarkTokens else LightTokens) {
-        MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+    val context = LocalContext.current
+    val (scheme, colors) = if (phoneColours && HandoffColors.phoneColoursAvailable) {
+        phoneTheme(context, dark)
+    } else if (dark) {
+        Dark to DarkTokens
+    } else {
+        Light to LightTokens
     }
+    CompositionLocalProvider(LocalHandoffColors provides colors) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
+}
+
+/** The device's palette laid out like Handoff's own: white cards on a tinted page, the accent as the outline. */
+@RequiresApi(Build.VERSION_CODES.S)
+private fun phoneTheme(context: Context, dark: Boolean): Pair<ColorScheme, HandoffColors> {
+    val base = if (dark) Dark else Light
+    val fixed = if (dark) DarkTokens else LightTokens
+    val d = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val card = if (dark) d.surfaceContainer else d.surfaceContainerLowest
+    val scheme = d.copy(
+        secondaryContainer = d.primaryContainer,
+        onSecondaryContainer = d.onPrimaryContainer,
+        // Tertiary is the warning colour in Handoff: it keeps its meaning.
+        tertiary = base.tertiary,
+        tertiaryContainer = base.tertiaryContainer,
+        onTertiaryContainer = base.onTertiaryContainer,
+        surfaceContainerLowest = card,
+        surfaceContainerLow = card,
+        surfaceContainer = card,
+        outline = d.primary,
+    )
+    // The header keeps teal's depth: the accent's mid tone into its deep tone, white on top.
+    val brand = Brush.linearGradient(
+        listOf(Color(context.getColor(android.R.color.system_accent1_600)), Color(context.getColor(android.R.color.system_accent1_800))),
+    )
+    val colors = fixed.copy(
+        tile = d.surfaceContainerHigh,
+        tileOutline = d.outline,
+        accent = d.primary,
+        onAccent = d.onPrimary,
+        accentSoft = d.primaryContainer,
+        onAccentSoft = d.onPrimaryContainer,
+        brand = brand,
+    )
+    return scheme to colors
 }
 
 /** How this Android device names itself and which platform it reports. */

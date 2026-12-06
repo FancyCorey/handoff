@@ -72,7 +72,10 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             val initial = settings.current()
-            setContent { HandoffTheme { App(startAtSetup = !initial.onboardingComplete) } }
+            setContent {
+                val s by settings.settings.collectAsStateWithLifecycle(initial)
+                HandoffTheme(phoneColours = s.phoneColours) { App(startAtSetup = !initial.onboardingComplete) }
+            }
         }
     }
 

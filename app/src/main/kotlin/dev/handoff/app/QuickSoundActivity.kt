@@ -87,7 +87,10 @@ class QuickSoundActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { HandoffTheme { Sheet() } }
+        setContent {
+            val s by settings.settings.collectAsStateWithLifecycle()
+            HandoffTheme(phoneColours = s.phoneColours) { Sheet() }
+        }
     }
 
     // The hub only listens while the runtime runs: hold it while the sheet is showing.

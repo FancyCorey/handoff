@@ -10,6 +10,7 @@ import dev.handoff.app.MainActivity
 import dev.handoff.app.QuickSoundActivity
 import dev.handoff.app.R
 import dev.handoff.core.model.LogicalDeviceId
+import dev.handoff.core.overview.DeviceOverview
 
 /**
  * Every Handoff notification. All of them carry the brand teal and act from the shade: the
@@ -51,16 +52,33 @@ class Notifications(private val context: Context) {
     private fun action(title: Int, intent: PendingIntent, vararg args: Any) =
         Notification.Action.Builder(null, context.getString(title, *args), intent).build()
 
-    fun serviceNotification(): Notification =
-        builder(CHANNEL_SERVICE)
-            .setContentTitle(context.getString(R.string.notif_service_title))
-            .setContentText(context.getString(R.string.notif_service_text))
+    /**
+     * Staying reachable. With [move] (headphones that are on another device, see [dev.handoff.core.overview.QuickMove]),
+     * it says where they are and **Move here** comes first: one tap from the shade.
+     */
+    fun serviceNotification(move: DeviceOverview? = null): Notification {
+        val b = builder(CHANNEL_SERVICE)
             .setContentIntent(openApp())
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(action(R.string.notif_action_sound, openSound()))
+        val holder = move?.holders?.firstOrNull()
+        if (move != null && holder != null) {
+            b.setContentTitle(context.getString(R.string.notif_service_elsewhere_title, move.device.displayName, holder))
+                .setContentText(context.getString(R.string.notif_service_elsewhere_text, dev.handoff.app.ui.ThisDevice.noun(context)))
+                .addAction(action(R.string.notif_action_move_here, NotificationActionReceiver.moveHereIntent(context, move.device.logicalId)))
+        } else {
+            b.setContentTitle(context.getString(R.string.notif_service_title))
+                .setContentText(context.getString(R.string.notif_service_text))
+        }
+        return b.addAction(action(R.string.notif_action_sound, openSound()))
             .addAction(action(R.string.notif_action_stop, NotificationActionReceiver.stopIntent(context)))
             .build()
+    }
+
+    fun updateService(move: DeviceOverview?) {
+        runCatching { manager.notify(ID_SERVICE, serviceNotification(move)) }
+    }
 
     fun showAsk(logicalId: LogicalDeviceId, deviceName: String, ownerName: String) {
         val notification = builder(CHANNEL_PROMPTS)

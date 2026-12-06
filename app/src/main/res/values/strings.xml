@@ -14,6 +14,8 @@
     <string name="channel_prompts_desc">Asks before moving your headphones when something starts playing.</string>
     <string name="notif_service_title">Staying reachable</string>
     <string name="notif_service_text">Other devices can take your headphones.</string>
+    <string name="notif_service_elsewhere_title">%1$s are on %2$s</string>
+    <string name="notif_service_elsewhere_text">Move here to use them on this %1$s.</string>
     <string name="notif_ask_title">Move %1$s here?</string>
     <string name="notif_ask_text">They’re on %1$s.</string>
     <string name="notif_action_move_here">Move here</string>

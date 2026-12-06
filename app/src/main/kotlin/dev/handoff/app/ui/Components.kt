@@ -211,7 +211,7 @@ fun BrandHeader(title: String, subtitle: String, maxWidth: Dp = MAX_CONTENT_WIDT
     Box(
         Modifier
             .fillMaxWidth()
-            .background(Brand.gradient)
+            .background(tokens.brand)
             .windowInsetsPadding(WindowInsets.statusBars),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -265,7 +265,7 @@ fun IconBadge(
 
 /** Gradient circle with a white icon, for empty states and results. */
 @Composable
-fun HeroIcon(icon: ImageVector, size: Dp = 72.dp, brush: androidx.compose.ui.graphics.Brush = Brand.gradient) {
+fun HeroIcon(icon: ImageVector, size: Dp = 72.dp, brush: androidx.compose.ui.graphics.Brush = tokens.brand) {
     Box(Modifier.size(size).clip(CircleShape).background(brush), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.48f))
     }

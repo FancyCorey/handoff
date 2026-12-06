@@ -41,6 +41,8 @@ data class AppSettings(
     val audioRules: AudioRules = AudioRules(),
     /** Light, dark, or the same as the device. Android keeps the app's choice too (see [Appearance]). */
     val appearance: Appearance = Appearance.SYSTEM,
+    /** Android 12+: take the colours from the device's wallpaper or theme instead of Handoff teal. */
+    val phoneColours: Boolean = true,
 )
 
 /** How Handoff looks. Applied with Android's own per-app night mode, so the splash screen and system bars follow it. */
@@ -73,6 +75,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         nearbyEnabled = p[NEARBY] ?: true,
         preferSbc = p[PREFER_SBC].orEmpty().mapTo(mutableSetOf(), ::BluetoothDeviceId),
         audioRules = AudioRules.decode(p[AUDIO_RULES]),
+        phoneColours = p[PHONE_COLOURS] ?: true,
         appearance = p[APPEARANCE]?.let { runCatching { Appearance.valueOf(it) }.getOrNull() } ?: Appearance.SYSTEM,
         autoSwitchMode = p[AUTO_MODE]?.let { runCatching { AutoSwitchMode.valueOf(it) }.getOrNull() } ?: AutoSwitchMode.OFF,
     )
@@ -85,6 +88,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
     suspend fun setLastUpdateCheck(atMs: Long) = store.edit { it[LAST_UPDATE_CHECK] = atMs }
     suspend fun setNearbyEnabled(value: Boolean) = store.edit { it[NEARBY] = value }
     suspend fun setAppearance(value: Appearance) = store.edit { it[APPEARANCE] = value.name }
+    suspend fun setPhoneColours(value: Boolean) = store.edit { it[PHONE_COLOURS] = value }
     suspend fun setPreferSbc(device: BluetoothDeviceId, value: Boolean) = store.edit {
         val address = device.address.uppercase()
         val current = it[PREFER_SBC].orEmpty()
@@ -114,5 +118,6 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val PREFER_SBC = stringSetPreferencesKey("prefer_sbc_addresses")
         val AUDIO_RULES = stringPreferencesKey("audio_rules")
         val APPEARANCE = stringPreferencesKey("appearance")
+        val PHONE_COLOURS = booleanPreferencesKey("phone_colours")
     }
 }

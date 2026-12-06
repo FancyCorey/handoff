@@ -72,6 +72,7 @@ import dev.handoff.app.persistence.Appearance
 import dev.handoff.app.persistence.SettingsRepository
 import dev.handoff.app.service.HandoffService
 import dev.handoff.app.service.Notifications
+import dev.handoff.app.ui.HandoffColors
 import dev.handoff.app.ui.HandoffScaffold
 import dev.handoff.app.ui.NearbyPermissions
 import dev.handoff.app.ui.SectionCard
@@ -114,6 +115,8 @@ class SettingsViewModel(
     fun setNearby(value: Boolean) = viewModelScope.launch { settings.setNearbyEnabled(value) }
     fun setAutoMode(mode: AutoSwitchMode) = viewModelScope.launch { settings.setAutoSwitchMode(mode) }
     fun setPreferred(id: LogicalDeviceId?) = viewModelScope.launch { settings.setPreferredDevice(id) }
+
+    fun setPhoneColours(value: Boolean) = viewModelScope.launch { settings.setPhoneColours(value) }
 
     /** Saves the choice, then hands it to Android, which recreates the screen in the new look. */
     fun setAppearance(value: Appearance) = viewModelScope.launch {
@@ -176,6 +179,26 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, vm: SettingsVi
                         colors = listColors,
                         modifier = Modifier.selectable(selected = s.appearance == value, role = Role.RadioButton) { vm.setAppearance(value) },
                     )
+                }
+            }
+
+            // Android 12 and later give apps the colours of the wallpaper or theme (Samsung's colour palette too).
+            if (HandoffColors.phoneColoursAvailable) {
+                SectionLabel("Colours")
+                SectionCard {
+                    val device = ThisDevice.noun(context)
+                    listOf(
+                        true to ("Match this $device" to "Uses the colours from your wallpaper or theme"),
+                        false to ("Handoff teal" to null),
+                    ).forEach { (value, text) ->
+                        ListItem(
+                            headlineContent = { Text(text.first) },
+                            supportingContent = text.second?.let { { Text(it) } },
+                            leadingContent = { RadioButton(selected = s.phoneColours == value, onClick = null) },
+                            colors = listColors,
+                            modifier = Modifier.selectable(selected = s.phoneColours == value, role = Role.RadioButton) { vm.setPhoneColours(value) },
+                        )
+                    }
                 }
             }
 

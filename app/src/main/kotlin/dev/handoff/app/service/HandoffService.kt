@@ -19,10 +19,14 @@ import dev.handoff.app.automation.PlaybackWatcher
 import dev.handoff.app.persistence.SettingsRepository
 import dev.handoff.app.runtime.HandoffRuntime
 import dev.handoff.core.handoff.AutoSwitchMode
+import dev.handoff.core.overview.OverviewRepository
+import dev.handoff.core.overview.QuickMove
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,8 +45,10 @@ class HandoffService : Service() {
     private val settings: SettingsRepository by inject()
     private val playback: PlaybackWatcher by inject()
     private val notifications: Notifications by inject()
+    private val overview: OverviewRepository by inject()
     private val appScope: CoroutineScope by inject(named(APP_SCOPE))
     private var settingsJob: Job? = null
+    private var moveJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -58,12 +64,19 @@ class HandoffService : Service() {
                 if (mode == AutoSwitchMode.OFF) playback.stop() else playback.start()
             }
         }
+        // Move here on the notification follows the headphones: shown while they are on another device.
+        moveJob = appScope.launch {
+            combine(settings.settings, overview.devices) { s, devices -> QuickMove.pair(devices, s.preferredDevice) }
+                .distinctUntilChangedBy { pair -> pair?.let { Triple(it.device.logicalId, it.device.displayName, it.holders.first()) } }
+                .collect(notifications::updateService)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
         settingsJob?.cancel()
+        moveJob?.cancel()
         playback.stop()
         appScope.launch { withContext(NonCancellable) { runtime.release(HOLDER) } }
         super.onDestroy()

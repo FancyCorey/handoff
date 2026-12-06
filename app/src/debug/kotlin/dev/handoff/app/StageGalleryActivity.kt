@@ -73,7 +73,7 @@ class StageGalleryActivity : ComponentActivity() {
         if (helpCase >= 0) {
             HandoffTexts.me = "This tablet"
             setContent {
-                HandoffTheme {
+                HandoffTheme(phoneColours = false) {
                     var showFine by remember { mutableStateOf(false) }
                     HandoffScaffold(title = "Help and diagnostics", onBack = {}) { padding ->
                         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
@@ -85,7 +85,7 @@ class StageGalleryActivity : ComponentActivity() {
             return
         }
         setContent {
-            HandoffTheme {
+            HandoffTheme(phoneColours = false) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     LazyColumn(
                         Modifier.windowInsetsPadding(WindowInsets.safeDrawing),

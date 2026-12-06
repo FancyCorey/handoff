@@ -50,7 +50,7 @@ Pill colours mean one thing each: teal = elsewhere and can come here, green = he
   - **The quick sound sheet** (also from **Sound** on the Staying reachable notification): *Sound on this phone* with **All rules** (Home, scrolled to the audio hub), the media volume with its limit, **Volume limit** on or off, *Music on calls* as the same three chips, and, for each pair of headphones connected here, **Automatic | SBC** with one line of status. SBC switches at once when Android already allowed it for that pair; otherwise it opens their details, where Android asks once.
   - **On a call**, the sheet's first block becomes the call: the music's level as a slider (what it was is in the heading), **Pause music**, and **Back to N%** once Handoff changed something. The call volume isn't there: the volume keys already set it during a call.
   - **Notifications carry the teal and act from the shade.** Each kind is its own group, so Android never folds them under "Staying reachable" and hides their buttons.
-    - *Staying reachable* (silent, always there while it is on): **Sound** and **Turn off**.
+    - *Staying reachable* (silent, always there while it is on): **Sound** and **Turn off**. While your headphones are on another device it says so, "Aurora Buds are on Studio PC · Move here to use them on this phone.", and **Move here** comes first; it then runs like the tile (Moving… with **Cancel**). The pair is the Quick Settings tile's, or with none chosen the only pair set up here; with several pairs and none chosen, or when it isn't clear where they are, there is no button: it never guesses (`dev.handoff.core.overview.QuickMove`).
     - *Music during a call* (silent but not minimized, so it sits under the call): "Music turned down for your call · 7%, was 33%" with **Quieter**, **Pause music** and **Back to 33%**; "Music muted…" once Quieter reaches silence (each Quieter halves the level, and mutes from 10% down); "Music paused…" with **Back to normal**; "Music is playing during your call" when Handoff changed nothing. It goes away when the call ends, and the music is put back then.
     - *Moves started from the tile or a notification*: "Moving Aurora Buds here" with a progress bar and **Cancel**; nothing once they moved (the tile says so); "Aurora Buds didn't move · Studio PC didn't answer" with **Try again**, which opens their details when tapped.
   - **Turned down never means silent by accident.** Android's lowest step is often 7%: a rule asking for less than that gets the lowest step, never zero. Limits still round down.
@@ -76,7 +76,7 @@ Pill colours mean one thing each: teal = elsewhere and can come here, green = he
   4. **Share a report**, saying what it includes, then **Technical details** folded away for developers.
   Show an Android codec snapshot by headset in Technical details, and refresh it when a report is shared. Keep playback and app actions by time in the Bluetooth log. Distinguish a current Android codec readback from the last codec broadcast.
   A tip unrelated to any failure (choose Stay reachable) appears only when nothing is wrong. Words are plain: "isn't answering" not "offline", "set up in Bluetooth" not "paired", "near the clock" not "tray".
-- **Settings:** identity card at the top (tile, name, key), then grouped cards. **Appearance** comes first: three radio rows, *Same as this phone* (the default, with "Light now. Switches to dark when the phone does."), *Always light*, *Always dark*. It uses Android's per-app night mode, so the splash screen and system bars follow it and the screen redraws at once. Choices with consequences are side-by-side options with one sentence: *When this phone is locked* (Only while open / Stay reachable) and *When something starts playing here* (Off / Ask me / Move here). **Help and diagnostics** lives in Settings.
+- **Settings:** identity card at the top (tile, name, key), then grouped cards. **Appearance** comes first: three radio rows, *Same as this phone* (the default, with "Light now. Switches to dark when the phone does."), *Always light*, *Always dark*. It uses Android's per-app night mode, so the splash screen and system bars follow it and the screen redraws at once. **Colours** follows on Android 12 and later: *Match this phone* (the default, "Uses the colours from your wallpaper or theme") and *Handoff teal*. See "Colours" below. Choices with consequences are side-by-side options with one sentence: *When this phone is locked* (Only while open / Stay reachable) and *When something starts playing here* (Off / Ask me / Move here). **Help and diagnostics** lives in Settings.
 - **Device label follows the platform:** "This phone", "This tablet", "This PC". Never "This device".
 
 ## Words
@@ -118,6 +118,15 @@ The full text of every message is in [COPY.md](COPY.md). It was agreed in wordin
 | Online | `#2F6B4D` | `#8FD3AE` |
 
 Yellow means one thing: where the headphones are. Nothing else in the app uses it.
+
+### Colours from the phone
+
+On Android 12 and later Handoff takes the phone's own palette (its wallpaper colours, Samsung's Colour palette, or any theme that sets the system colours) unless the person chose *Handoff teal*. Older Android, the Windows app, the launcher icon and the logo stay teal.
+
+- What follows the phone: the page, cards, device tiles, the accent (filled buttons, outlines, the tile holding the headphones), the tonal accent, and the Home header's gradient (the accent's 600 tone into its 800 tone, white on top, the same depth as teal's).
+- The layout stays Handoff's: cards one step lighter than the page (white in light mode), the accent as the outline colour.
+- What keeps its meaning in every palette: the yellow headphones badge, Online green, the green *Here* pill and success ticks, and warnings (Android's *tertiary* is Handoff's warning colour, so it isn't taken from the phone).
+- Screenshots and the debug stage gallery use teal, so they don't change with the machine that made them.
 
 - Corner radius: 24 for cards, full pill for buttons, chips and segmented options, 20 for device tiles (64 dp).
 - Outline buttons use the accent colour for their border (at least 3:1 against the card).
