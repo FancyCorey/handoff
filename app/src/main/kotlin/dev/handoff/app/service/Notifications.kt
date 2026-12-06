@@ -144,7 +144,7 @@ class Notifications(private val context: Context) {
         builder(CHANNEL_PLAY)
             .setSmallIcon(R.drawable.ic_sound_tile)
             .setContentTitle(context.getString(if (starting) R.string.notif_play_starting else R.string.notif_play_title, name))
-            .setContentText(context.getString(R.string.notif_play_text))
+            .setContentText(context.getString(R.string.notif_play_text, dev.handoff.app.ui.ThisDevice.noun(context)))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openSound())

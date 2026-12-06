@@ -47,6 +47,8 @@ class PlayElsewhere(
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
     private var job: Job? = null
+    /** Which start is current: a run that was replaced must not reset the state or end the service. */
+    @Volatile private var run = 0
 
     fun nameOf(peerId: PeerId): String = trust.find(peerId)?.displayName ?: "your PC"
 
@@ -54,6 +56,7 @@ class PlayElsewhere(
     @SuppressLint("MissingPermission") // RECORD_AUDIO is asked for by PlayElsewhereActivity before this.
     fun start(projection: MediaProjection, peerId: PeerId, onEnd: () -> Unit) {
         stop()
+        val mine = ++run
         val name = nameOf(peerId)
         _state.value = State.Starting(peerId, name)
         // The system's own "Stop sharing" ends it too.
@@ -68,7 +71,7 @@ class PlayElsewhere(
             val outlet = (opened as? SoundOpenResult.Playing)?.outlet
             try {
                 if (outlet == null) {
-                    failed = if (opened == SoundOpenResult.NotSupported) "$name needs Handoff 0.8.2 or later." else "$name didn't answer."
+                    failed = if (opened == SoundOpenResult.NotSupported) "$name needs Handoff 0.9.0 or later." else "$name didn't answer."
                     return@launch
                 }
                 val config = AudioPlaybackCaptureConfiguration.Builder(projection)
@@ -113,8 +116,10 @@ class PlayElsewhere(
                 runCatching { projection.stop() }
                 // Back to the old level, unless someone set the volume while it played.
                 mutedFrom?.let { if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) audio.setStreamVolume(AudioManager.STREAM_MUSIC, it, 0) }
-                _state.value = failed?.let { State.Failed(peerId, name, it) } ?: State.Idle
-                onEnd()
+                if (run == mine) {
+                    _state.value = failed?.let { State.Failed(peerId, name, it) } ?: State.Idle
+                    onEnd()
+                }
             }
         }
     }

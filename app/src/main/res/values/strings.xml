@@ -47,10 +47,10 @@
     <string name="notif_action_cancel">Cancel</string>
     <string name="notif_action_try_again">Try again</string>
     <string name="channel_play">Playing on another device</string>
-    <string name="channel_play_desc">While this phone\'s sound plays on one of your PCs, with Stop.</string>
+    <string name="channel_play_desc">While this device\'s sound plays on one of your PCs, with Stop.</string>
     <string name="notif_play_starting">Starting on %1$s…</string>
     <string name="notif_play_title">Playing on %1$s</string>
-    <string name="notif_play_text">This phone is quiet until you stop.</string>
+    <string name="notif_play_text">This %1$s is quiet until you stop.</string>
     <string name="notif_play_failed">Couldn\'t play on %1$s</string>
     <string name="notif_action_stop_playing">Stop</string>
 </resources>

@@ -111,7 +111,7 @@ fun LazyListScope.audioHub(
     if (playTargets.isNotEmpty()) {
         item(key = "hub-play") {
             Column {
-                SectionHeader("Play this phone's sound on")
+                SectionHeader("Play this ${dev.handoff.app.ui.ThisDevice.noun(androidx.compose.ui.platform.LocalContext.current)}'s sound on")
                 PlayElsewhereCards(playTargets, playing, onPlay, onStopPlay)
             }
         }
@@ -151,6 +151,7 @@ internal fun PlayElsewhereCards(targets: List<PlayTarget>, playing: PlayElsewher
         else -> null
     }
     val shown = if (active != null) targets.filter { it.peerId == active } else targets
+    val noun = dev.handoff.app.ui.ThisDevice.noun(androidx.compose.ui.platform.LocalContext.current)
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         shown.forEachIndexed { i, t ->
             Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
@@ -179,7 +180,7 @@ internal fun PlayElsewhereCards(targets: List<PlayTarget>, playing: PlayElsewher
                     if (active == t.peerId && playing is PlayElsewhere.State.Playing) {
                         HelpLine("Videos may be a moment behind. Some apps don't allow their sound to be played elsewhere.")
                     } else if (active == null && i == 0 && t.online) {
-                        HelpLine("The phone goes quiet and its sound plays from ${t.name}. Calls stay on the phone. Android will ask first.")
+                        HelpLine("The $noun goes quiet and its sound plays from ${t.name}. Calls stay on the $noun. Android will ask first.")
                     }
                 }
             }

@@ -179,7 +179,7 @@ data class Ack(
 /**
  * Asks a linked device to play this device's sound. Answered with [Ack] or [ErrorReply]; after
  * the Ack the same session carries only sound: each frame is 16-bit little-endian PCM at
- * [sampleRate] with [channels] interleaved, until the sender closes it. Added in 0.8.2; older
+ * [sampleRate] with [channels] interleaved, until the sender closes it. Added in 0.9.0; older
  * devices answer MALFORMED.
  */
 @Serializable

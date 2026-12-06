@@ -38,8 +38,8 @@ android {
         applicationId = "dev.handoff.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 23
-        versionName = "0.8.2"
+        versionCode = 24
+        versionName = "0.9.0"
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"$privacyPolicyUrl\"")
     }
 

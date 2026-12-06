@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Last updated 23 November 2026 for Handoff 0.8.2 on Android and Windows.*
+*Last updated 5 December 2026 for Handoff 0.9.0 on Android and Windows.*
 
 Handoff moves your Bluetooth headphones between your own phones, tablets and PCs. It works on your local network: your devices talk directly to each other, and Handoff has no servers, accounts or cloud service of its own.
 
