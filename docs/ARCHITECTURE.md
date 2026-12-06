@@ -390,7 +390,7 @@ A link is bound to two identity keys, never to a network, SSID or IP address, so
 
 On Windows, `PeerServer` hands the session to `DesktopSoundPlayer`, which plays through Windows' current output (a `SourceDataLine`): playback starts with 120 ms buffered, and frames that would push the buffer past 400 ms are dropped so the delay never grows. Stop on the PC (Home card, tray) closes the session.
 
-## The phone as the hub (0.10)
+## The phone as the hub (0.9.2)
 
 A device that makes calls (`TelephonyManager.isVoiceCapable`) with **Your headphones live on → This phone** is a hub: its `STATUS_RESPONSE` says `hub`, and the overview marks it (`PeerOverview.hub`).
 

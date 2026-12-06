@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Last updated 6 December 2026 for Handoff 0.10.0 on Android and Windows.*
+*Last updated 6 December 2026 for Handoff 0.9.2 on Android and Windows.*
 
 Handoff moves your Bluetooth headphones between your own phones, tablets and PCs. It works on your local network: your devices talk directly to each other, and Handoff has no servers, accounts or cloud service of its own.
 
@@ -63,7 +63,7 @@ The camera is used only while you scan a link code, after you tap **Scan**. Imag
 
 Only when you tap **Play there**, Handoff records the sound apps play on the phone (music, videos, games; never calls, and never the microphone) and sends it to the PC you chose, one of your linked devices, encrypted, over the local network. Nothing is stored, on the phone or the PC, and nothing goes anywhere else. Android asks for the microphone permission the first time (it is the permission that covers recording what apps play) and for your consent every time; it shows that sharing is on until you tap **Stop**. Apps can refuse to be recorded, and some do.
 
-The same applies when you play a tablet's sound through your phone (0.10.0 and later): the tablet records and sends it, the phone only plays it into the headphones connected to it, and nothing is stored. To lend the headphones for calls in apps, the tablet notices that a call started from Android's audio mode; it doesn't learn who you call or hear the call. No new permission is needed on the phone.
+The same applies when you play a tablet's sound through your phone (0.9.2 and later): the tablet records and sends it, the phone only plays it into the headphones connected to it, and nothing is stored. To lend the headphones for calls in apps, the tablet notices that a call started from Android's audio mode; it doesn't learn who you call or hear the call. No new permission is needed on the phone.
 
 ### Notifications and background mode
 

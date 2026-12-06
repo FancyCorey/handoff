@@ -74,9 +74,9 @@ class PlayElsewhere(
                 if (outlet == null) {
                     failed = when {
                         opened != SoundOpenResult.NotSupported -> "$name didn't answer."
-                        // A PC takes sound since 0.9.0; a phone as the hub since 0.10.0, and only while it has headphones.
+                        // A PC takes sound since 0.9.0; a phone as the hub since 0.9.2, and only while it has headphones.
                         windows(peerId) -> "$name needs Handoff 0.9.0 or later."
-                        else -> "$name needs Handoff 0.10.0 or later, with its headphones connected."
+                        else -> "$name needs Handoff 0.9.2 or later, with its headphones connected."
                     }
                     return@launch
                 }

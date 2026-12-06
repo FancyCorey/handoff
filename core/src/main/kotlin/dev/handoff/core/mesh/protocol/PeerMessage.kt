@@ -88,7 +88,7 @@ data class StatusResponse(
     val platform: String? = null,
     /**
      * This device is the hub: it keeps the headphones (it makes the calls) and the others play
-     * through it. Optional; added in 0.10. Null from older devices.
+     * through it. Optional; added in 0.9.2. Null from older devices.
      */
     val hub: Boolean? = null,
     override val protocolVersion: Int = PROTOCOL_VERSION,
@@ -201,7 +201,7 @@ data class SoundStreamOpen(
 /**
  * A call in an app on the sender needs the hub's headphones. [active] true: the sender is about to
  * take them for the call (the hub says so and doesn't fight it). False: the call ended, so the hub
- * takes them back, unless [keep]. Answered with [Ack]. Added in 0.10; older devices answer UNSUPPORTED_TYPE.
+ * takes them back, unless [keep]. Answered with [Ack]. Added in 0.9.2; older devices answer UNSUPPORTED_TYPE.
  */
 @Serializable
 @SerialName("CALL_LOAN")

@@ -35,7 +35,7 @@ class CallLoans(
     private val transport: PeerTransport,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    /** True when the hub acknowledged it (Handoff 0.10+). */
+    /** True when the hub acknowledged it (Handoff 0.9.2+). */
     suspend fun send(hub: PeerId, device: dev.handoff.core.model.LogicalDeviceId, active: Boolean, keep: Boolean = false): Boolean {
         val message = CallLoan(PeerMessage.newCommandId(), clock(), selfId.value, device.value, active, keep)
         return (transport.request(hub, message, TIMEOUT_MS) as? CommandResult.Reply)?.message is Ack

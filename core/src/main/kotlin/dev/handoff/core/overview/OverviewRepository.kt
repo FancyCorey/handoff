@@ -51,7 +51,7 @@ data class PeerOverview(
     val probablyOtherNetwork: Boolean = false,
     /** Reachable over Bluetooth nearby, but not over the network. */
     val nearby: Boolean = false,
-    /** It keeps the headphones and the other devices play through it (Handoff 0.10+). */
+    /** It keeps the headphones and the other devices play through it (Handoff 0.9.2+). */
     val hub: Boolean = false,
 )
 

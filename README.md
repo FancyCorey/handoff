@@ -46,7 +46,10 @@ You're listening on your laptop, then pick up your phone to watch a video, and t
 - **Use it anywhere.** Link your devices once and they find each other on any Wi-Fi: at home, at work or on the road. No Wi-Fi? A hotspot from your phone or PC is enough.
 - **Know what's happening.** Handoff checks that the headphones connect, tries again if the move needs it, and explains what to do next if it can't finish.
 - **Stay in control.** Cancel a move at any time, and choose whether Handoff should run in the background.
-- **Reach it quickly** from a Quick Settings tile on Android or the tray icon on Windows.
+- **Keep your headphones on your phone.** The phone that makes your calls can keep the headphones (and your car). Your tablet plays *through* it, mixed with the phone's own sound, with a slider for each device. A call in an app on the tablet borrows the headphones and gives them back when it ends.
+- **Hear your phone on your PC** without moving the headphones: **Play there** sends the phone's sound to the PC.
+- **Reach it quickly** from a Quick Settings tile or **Move here** right in the notification on Android, or the tray icon on Windows.
+- **Fits your phone.** On Android 12 and newer, Handoff takes its colours from your wallpaper or theme.
 
 ## Get started
 
@@ -133,7 +136,7 @@ Sound goes straight from your phone or PC to your headphones. Handoff coordinate
 Yes. In Handoff on the phone, under **Play this phone's sound on**, tap **Play there** next to your PC. Android asks first. The phone goes quiet, and its sound (music, videos, games; never calls) plays on the PC, through whatever the PC is using, until you tap **Stop** on either device. Both need Handoff 0.9.0 or later and the same network. There is a short delay, so videos may be a moment behind, and some apps don't allow their sound to be played elsewhere.
 
 **My headphones are on my phone. Can my tablet play through them?**
-Yes, from Handoff 0.10.0. The phone that makes your calls keeps the headphones (**Settings → Your headphones live on → This phone**, the default). On the tablet, tap **Play there** next to your phone: the tablet goes quiet and its sound plays in the headphones, mixed with the phone's. Set the balance under **In** *your headphones* on the phone. When a call starts in an app on the tablet (WhatsApp, Meet…), the headphones move to the tablet for the call and go back to the phone afterwards. Both devices need Handoff 0.10.0, and the headphones must be connected to the phone.
+Yes, from Handoff 0.9.2. The phone that makes your calls keeps the headphones (**Settings → Your headphones live on → This phone**, the default). On the tablet, tap **Play there** next to your phone: the tablet goes quiet and its sound plays in the headphones, mixed with the phone's. Set the balance under **In** *your headphones* on the phone. When a call starts in an app on the tablet (WhatsApp, Meet…), the headphones move to the tablet for the call and go back to the phone afterwards. Both devices need Handoff 0.9.2, and the headphones must be connected to the phone.
 
 **What if audio cuts out while my headphones are connected?**
 On supported devices running Android 13 or newer, open the headphones in Handoff and choose **Bluetooth audio → Prefer SBC**. Android asks you to allow access to that pair. While Handoff is running, it checks the codec when the headphones connect and waits for any playback to pause before requesting a change. Choose **Stay reachable** to let Handoff do this in the background. The setting is local to this phone or tablet. [Playback troubleshooting](docs/GETTING_STARTED.md#if-something-goes-wrong)

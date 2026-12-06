@@ -39,7 +39,7 @@ android {
         minSdk = 31
         targetSdk = 36
         versionCode = 26
-        versionName = "0.10.0"
+        versionName = "0.9.2"
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"$privacyPolicyUrl\"")
     }
 
