@@ -221,6 +221,13 @@ object ThisDevice {
 
     fun label(context: Context): String = if (tablet(context)) "This tablet" else "This phone"
 
+    /**
+     * Whether this device makes phone calls over the mobile network (Android's own answer, not the
+     * screen size): such a device is the hub unless the person chose otherwise.
+     */
+    fun makesCalls(context: Context): Boolean =
+        context.getSystemService(android.telephony.TelephonyManager::class.java)?.isVoiceCapable == true
+
     /** "phone" or "tablet", for sentences. */
     fun noun(context: Context): String = if (tablet(context)) "tablet" else "phone"
 }

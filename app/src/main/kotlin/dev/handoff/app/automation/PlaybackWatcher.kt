@@ -54,6 +54,10 @@ class PlaybackWatcher(
     private val notifications: Notifications,
     private val peerName: (PeerId) -> String,
     private val events: EventLog,
+    /** Whether a peer is the hub (it keeps the headphones; this device plays through it). */
+    private val isHub: (PeerId) -> Boolean = { false },
+    /** This device's sound is already playing elsewhere: what plays here is being sent, not heard. */
+    private val sharing: () -> Boolean = { false },
 ) {
     private val audio = context.applicationContext.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -103,6 +107,7 @@ class PlaybackWatcher(
     }
 
     private suspend fun onPlaybackStarted() {
+        if (sharing()) return
         val s = settings.settings.value
         val device = s.preferredDevice?.let { devices.find(it) }
         val local = device?.localDeviceId?.let { bluetooth.isConnected(it) } ?: false
@@ -123,6 +128,13 @@ class PlaybackWatcher(
             details = mapOf("mode" to s.autoSwitchMode.name, "decision" to decision.toString()),
         )
         if (device == null) return
+        // The hub keeps the headphones: offer playing through it first. Even with Move here
+        // chosen it asks, because Android must ask before this device's sound can be sent.
+        val hub = (owner as? Ownership.Peer)?.peerId?.takeIf(isHub)
+        if (hub != null && decision !is AutoSwitchPolicy.Decision.Ignore) {
+            notifications.showAskHub(device.logicalId, device.displayName, peerName(hub), hub.value)
+            return
+        }
         when (decision) {
             AutoSwitchPolicy.Decision.Ask -> {
                 val where = when (owner) {

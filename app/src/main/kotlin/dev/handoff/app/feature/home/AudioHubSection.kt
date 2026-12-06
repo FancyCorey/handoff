@@ -60,10 +60,12 @@ import dev.handoff.app.audio.PairedAudio
 import dev.handoff.app.ui.SectionCard
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Surface
 import dev.handoff.app.sound.PlayElsewhere
+import dev.handoff.app.sound.HubMixer
 import dev.handoff.app.ui.SectionHeader
 import dev.handoff.app.ui.tokens
 import dev.handoff.core.audio.AudioRuleEngine
@@ -95,10 +97,22 @@ fun LazyListScope.audioHub(
     playing: PlayElsewhere.State = PlayElsewhere.State.Idle,
     onPlay: (String) -> Unit = {},
     onStopPlay: () -> Unit = {},
+    mix: HubMix? = null,
+    onSourceLevel: (String, Int) -> Unit = { _, _ -> },
+    onStopSource: (String) -> Unit = {},
 ) {
     if (!reachable) {
         item(key = "hub-banner") {
             HubBanner(onTurnOnReachable)
+        }
+    }
+    // On the hub, while other devices play through it: the balance first.
+    if (mix != null && mix.sources.isNotEmpty()) {
+        item(key = "hub-mix") {
+            Column {
+                SectionHeader("In ${mix.output}")
+                SectionCard { MixPanel(mix, media, onMedia, onSourceLevel, onStopSource) }
+            }
         }
     }
     item(key = "hub-sound") {
@@ -107,7 +121,7 @@ fun LazyListScope.audioHub(
             SectionCard { SoundPanel(rules, media, paired, onMedia, onRules) }
         }
     }
-    // Only with a linked PC: phones and tablets don't take sound.
+    // A linked PC, or the hub when it holds headphones set up here.
     if (playTargets.isNotEmpty()) {
         item(key = "hub-play") {
             Column {
@@ -136,8 +150,43 @@ fun LazyListScope.audioHub(
     }
 }
 
-/** A linked PC this phone's sound can play on. */
-data class PlayTarget(val peerId: String, val name: String, val online: Boolean)
+/**
+ * A device this one's sound can play on: a linked PC, or the hub, which plays it in [holds] (the
+ * headphones it keeps) mixed with its own sound.
+ */
+data class PlayTarget(val peerId: String, val name: String, val online: Boolean, val holds: String? = null)
+
+/** What plays through this hub now, into [output]. */
+data class HubMix(val output: String, val sources: List<HubMixer.Source>, val pausedForCall: Boolean, val inCall: Boolean, val turnedDown: Boolean)
+
+/**
+ * The hub's balance: this phone's own level (the media volume, which the volume keys also set)
+ * and each other device's, compared with it. docs/DESIGN.md, "The phone as the hub".
+ */
+@Composable
+private fun MixPanel(mix: HubMix, media: Int, onMedia: (Int) -> Unit, onLevel: (String, Int) -> Unit, onStop: (String) -> Unit) {
+    val noun = dev.handoff.app.ui.ThisDevice.noun(androidx.compose.ui.platform.LocalContext.current)
+    PercentSlider("This $noun", media, live = true, onDone = onMedia, modifier = Modifier.padding(top = 8.dp))
+    mix.sources.forEach { s ->
+        Divider()
+        PercentSlider(s.name, s.percent, relative = true, onDone = { onLevel(s.peerId.value, it) }, modifier = Modifier.padding(top = 6.dp))
+        val note = when {
+            mix.pausedForCall -> "Paused for the call"
+            mix.inCall && mix.turnedDown -> "Turned down for the call"
+            else -> null
+        }
+        note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.warning, modifier = Modifier.padding(horizontal = 16.dp)) }
+        Row(Modifier.fillMaxWidth().padding(end = 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.End) {
+            FilledTonalButton(onClick = { onStop(s.peerId.value) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop ${s.name}'s sound") }
+        }
+    }
+    HelpLine2("Each device can be as loud as this $noun or quieter. The volume keys set them all.")
+}
+
+@Composable
+private fun HelpLine2(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp))
+}
 
 /**
  * One card per linked PC; while one plays, only that one, with Stop. docs/DESIGN.md,
@@ -153,22 +202,30 @@ internal fun PlayElsewhereCards(targets: List<PlayTarget>, playing: PlayElsewher
     val shown = if (active != null) targets.filter { it.peerId == active } else targets
     val noun = dev.handoff.app.ui.ThisDevice.noun(androidx.compose.ui.platform.LocalContext.current)
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        shown.forEachIndexed { i, t ->
+        shown.forEach { t ->
             Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(40.dp).clip(CircleShape).background(tokens.accentSoft), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Computer, contentDescription = null, tint = tokens.onAccentSoft, modifier = Modifier.size(22.dp))
+                            Icon(if (t.holds != null) Icons.Filled.Smartphone else Icons.Filled.Computer, contentDescription = null, tint = tokens.onAccentSoft, modifier = Modifier.size(22.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(t.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
                             when {
-                                playing is PlayElsewhere.State.Playing && active == t.peerId -> LiveLine("Playing there")
+                                playing is PlayElsewhere.State.Playing && active == t.peerId -> LiveLine(t.holds?.let { "Playing in $it" } ?: "Playing there")
                                 playing is PlayElsewhere.State.Starting && active == t.peerId -> Text("Starting…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 playing is PlayElsewhere.State.Failed && playing.peerId.value == t.peerId ->
                                     Text(playing.reason, style = MaterialTheme.typography.bodySmall, color = tokens.warning)
-                                else -> Text(if (t.online) "Online" else "Offline", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                else -> Text(
+                                    when {
+                                        !t.online -> "Offline"
+                                        t.holds != null -> "Has ${t.holds}"
+                                        else -> "Online"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                         when {
@@ -178,8 +235,13 @@ internal fun PlayElsewhereCards(targets: List<PlayTarget>, playing: PlayElsewher
                     }
                     // The explanation once, under the first card; while playing, what to expect.
                     if (active == t.peerId && playing is PlayElsewhere.State.Playing) {
-                        HelpLine("Videos may be a moment behind. Some apps don't allow their sound to be played elsewhere.")
-                    } else if (active == null && i == 0 && t.online) {
+                        HelpLine(
+                            if (t.holds != null) "Videos may be a moment behind. Change the balance on ${t.name}."
+                            else "Videos may be a moment behind. Some apps don't allow their sound to be played elsewhere.",
+                        )
+                    } else if (active == null && t.online && t.holds != null) {
+                        HelpLine("${t.holds} stay on ${t.name} and play this $noun's sound too. This $noun goes quiet. Android will ask first.")
+                    } else if (active == null && t.online && t == shown.firstOrNull { it.holds == null }) {
                         HelpLine("The $noun goes quiet and its sound plays from ${t.name}. Calls stay on the $noun. Android will ask first.")
                     }
                 }

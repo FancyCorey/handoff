@@ -390,6 +390,14 @@ A link is bound to two identity keys, never to a network, SSID or IP address, so
 
 On Windows, `PeerServer` hands the session to `DesktopSoundPlayer`, which plays through Windows' current output (a `SourceDataLine`): playback starts with 120 ms buffered, and frames that would push the buffer past 400 ms are dropped so the delay never grows. Stop on the PC (Home card, tray) closes the session.
 
+## The phone as the hub (0.10)
+
+A device that makes calls (`TelephonyManager.isVoiceCapable`) with **Your headphones live on → This phone** is a hub: its `STATUS_RESPONSE` says `hub`, and the overview marks it (`PeerOverview.hub`).
+
+- **Playing through the phone.** Other devices list the hub under *Play this … sound on* when it holds their headphones (`Hub.holdsMine`), and `PlayElsewhere` streams to it exactly as to a PC. On the hub, `PeerServer` hands sessions to `HubMixer`: one `AudioTrack` per source (media usage, no audio focus, so Android mixes it with the phone's own sound), 120 ms start, 400 ms cap, non-blocking writes. It refuses sessions unless a private output is connected and ends them all when the last one goes. Each source's level is a gain relative to the media volume. *Music on calls* applies: turn down follows the media stream, pause holds every source (`HubController`).
+- **Asking.** When something starts playing on a device whose headphones are on a hub, `PlaybackWatcher` shows *Play through phone* / *Move here* instead of moving. Media-projection consent can't be started from the background, so the automatic rule asks too.
+- **Calls in apps.** `CallLender` on a non-hub device watches `AudioManager` mode changes: `MODE_IN_COMMUNICATION` borrows the headphones (stopping any stream to the hub, sending `CALL_LOAN active`, then the usual move), `MODE_NORMAL` sends `CALL_LOAN` inactive and the hub moves them back. *Keep them here* sends `keep`, and the hub only clears its notification.
+
 ## Updates
 
 The GitHub edition of the Android app and the Windows app check GitHub Releases only when asked, or once a day if the user turns that on. The Google Play edition leaves updates to Google Play and contains no download or install code (`PlayStoreUpdates`).

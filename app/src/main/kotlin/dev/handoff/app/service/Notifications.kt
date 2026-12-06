@@ -95,6 +95,84 @@ class Notifications(private val context: Context) {
     fun cancelAsk() = manager.cancel(ID_ASK)
 
     /**
+     * Something started playing here while the hub holds the headphones: play through the hub
+     * (first; Android asks for the capture) or move them here.
+     */
+    fun showAskHub(logicalId: LogicalDeviceId, deviceName: String, hubName: String, hubPeer: String) {
+        val noun = dev.handoff.app.ui.ThisDevice.noun(context)
+        val through = PendingIntent.getActivity(
+            context,
+            ("through" + hubPeer).hashCode(),
+            dev.handoff.app.sound.PlayElsewhereActivity.intent(context, hubPeer),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = builder(CHANNEL_PROMPTS)
+            .setContentTitle(context.getString(R.string.notif_ask_hub_title, deviceName, hubName))
+            .setContentText(context.getString(R.string.notif_ask_hub_text, noun))
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+            .setTimeoutAfter(ASK_TIMEOUT_MS)
+            .addAction(action(R.string.notif_action_play_through, through))
+            .addAction(action(R.string.notif_action_move_here, NotificationActionReceiver.moveHereIntent(context, logicalId)))
+            .build()
+        runCatching { manager.notify(ID_ASK, notification) }
+    }
+
+    /** On the hub: other devices' sound playing here, mixed into [output]. Gone when none play. */
+    fun showHubPlaying(names: List<String>, output: String?) {
+        if (names.isEmpty() || output == null) {
+            manager.cancel(ID_HUB)
+            return
+        }
+        val title = if (names.size == 1) {
+            context.getString(R.string.notif_hub_title, names.first(), output)
+        } else {
+            context.getString(R.string.notif_hub_title_many, names.size, output)
+        }
+        val n = builder(CHANNEL_PLAY)
+            .setSmallIcon(R.drawable.ic_sound_tile)
+            .setContentTitle(title)
+            .setContentText(context.getString(R.string.notif_hub_text, dev.handoff.app.ui.ThisDevice.noun(context)))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openSound())
+            .addAction(action(R.string.notif_action_balance, openSound()))
+            .addAction(action(R.string.notif_action_stop_playing, NotificationActionReceiver.callIntent(context, NotificationActionReceiver.ACTION_STOP_INCOMING)))
+            .build()
+        runCatching { manager.notify(ID_HUB, n) }
+    }
+
+    /** On the hub: [borrower] has the headphones for a call in an app; they come back after. */
+    fun showLentForCall(logicalId: LogicalDeviceId, name: String, borrower: String) {
+        val n = builder(CHANNEL_MOVES)
+            .setContentTitle(context.getString(R.string.notif_lent_title, name, borrower))
+            .setContentText(context.getString(R.string.notif_lent_text, dev.handoff.app.ui.ThisDevice.noun(context)))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openApp())
+            .addAction(action(R.string.notif_action_bring_back, NotificationActionReceiver.moveIntent(context, NotificationActionReceiver.ACTION_BRING_BACK, logicalId)))
+            .build()
+        runCatching { manager.notify(logicalId.value, ID_LOAN, n) }
+    }
+
+    fun cancelLent(logicalId: LogicalDeviceId) = manager.cancel(logicalId.value, ID_LOAN)
+
+    /** Here: the hub's headphones came for a call in an app and go back when it ends. */
+    fun showBorrowedForCall(logicalId: LogicalDeviceId, name: String, hubName: String) {
+        val n = builder(CHANNEL_MOVES)
+            .setContentTitle(context.getString(R.string.notif_borrowed_title, name))
+            .setContentText(context.getString(R.string.notif_borrowed_text, hubName))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openApp())
+            .addAction(action(R.string.notif_action_keep_here, NotificationActionReceiver.moveIntent(context, NotificationActionReceiver.ACTION_KEEP_LOAN, logicalId)))
+            .build()
+        runCatching { manager.notify(logicalId.value, ID_LOAN, n) }
+    }
+
+    fun cancelBorrowed(logicalId: LogicalDeviceId) = manager.cancel(logicalId.value, ID_LOAN)
+
+    /**
      * The music during a call. [before] is the level before Handoff turned it down (null when it
      * didn't); [paused] when Handoff paused it; [playing] when music is playing now. Each button
      * changes the music at once.
@@ -226,6 +304,8 @@ class Notifications(private val context: Context) {
         const val ID_MOVE = 4
         const val ID_PLAY = 5
         const val ID_PLAY_FAILED = 6
+        const val ID_HUB = 7
+        const val ID_LOAN = 8
         private const val ASK_TIMEOUT_MS = 60_000L
         private const val FAILED_TIMEOUT_MS = 5 * 60_000L
     }

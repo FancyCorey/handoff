@@ -78,6 +78,10 @@ import dev.handoff.core.store.LogicalDeviceRepository
 import dev.handoff.core.store.TrustedPeerRepository
 import dev.handoff.core.mesh.transport.SoundStreamClient
 import dev.handoff.app.sound.PlayElsewhere
+import dev.handoff.app.sound.HubMixer
+import dev.handoff.app.sound.HubController
+import dev.handoff.app.sound.CallLender
+import dev.handoff.core.overview.CallLoans
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -129,7 +133,12 @@ val appModule = module {
         val koin = getKoin()
         SoundStreamClient(get(), get(), get(), listenPort = { koin.get<PeerServer>().port.value })
     }
-    single { PlayElsewhere(androidContext(), get(), get(), get(APP_SCOPE)) }
+    single {
+        val koin = getKoin()
+        PlayElsewhere(androidContext(), get(), get(), get(APP_SCOPE)) { peer ->
+            koin.get<MeshOwnershipRepository>().peerInfo.value[peer]?.platform?.startsWith("windows") != false
+        }
+    }
     // Bluetooth nearby, for linked Android devices the network can't reach.
     single { NearbyTags(get()) }
     single {
@@ -187,12 +196,25 @@ val appModule = module {
         )
     }
     single {
+        val koin = getKoin()
         HandoffRequestHandler(
             get(), get(), get(), get(), get(), get(), BuildConfig.VERSION_NAME,
             platform = ThisDevice.platform(androidContext()),
+            hub = { koin.get<HubController>().isHub() },
+            callLoan = { from, id, loan -> koin.get<HubController>().onCallLoan(from, id, loan) },
         )
     }
-    single { PeerServer(get(), get(), get(), get<HandoffRequestHandler>(), get(), get(), get()) }
+    single { PeerServer(get(), get(), get(), get<HandoffRequestHandler>(), get(), get(), get(), sound = get<HubMixer>()) }
+    single {
+        val trust = get<TrustedPeerRepository>()
+        HubMixer(androidContext()) { trust.find(it)?.displayName }
+    }
+    single { HubController(androidContext(), get(), get(), get(), get(), get(), get(), get(), get(APP_SCOPE)) }
+    single { CallLoans(get(), get()) }
+    single {
+        val koin = getKoin()
+        CallLender(androidContext(), get(), get(), get(), get(), get(), get(), isHub = { koin.get<HubController>().isHub() }, scope = get(APP_SCOPE))
+    }
     single {
         val identity = get<KeystoreIdentityProvider>()
         MappingReconciler(get(), { identity.identity().displayName }, get())
@@ -277,12 +299,14 @@ val appModule = module {
             notifications = get(),
             peerName = overview::peerName,
             events = get(),
+            isHub = { peer -> get<MeshOwnershipRepository>().peerInfo.value[peer]?.hub == true },
+            sharing = { get<PlayElsewhere>().state.value.let { it is PlayElsewhere.State.Playing || it is PlayElsewhere.State.Starting } },
         )
     }
 
     // Screens
     viewModel { SetupViewModel(androidContext(), get(), get(), get()) }
-    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { params -> DeviceDetailViewModel(params.get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { MapDeviceViewModel(get(), get(), get(), get(), get()) }
     viewModel { PeersViewModel(get(), get(), get(), get(), get()) }

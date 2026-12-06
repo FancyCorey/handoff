@@ -13,6 +13,7 @@ import dev.handoff.core.model.LogicalDeviceId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 import org.koin.core.component.inject
 import org.koin.core.qualifier.named
 
@@ -62,6 +63,9 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
                 actions.cancel(LogicalDeviceId(id))
                 notifications.cancelMove(LogicalDeviceId(id))
             }
+            ACTION_STOP_INCOMING -> get<dev.handoff.app.sound.HubMixer>().stopAll()
+            ACTION_BRING_BACK -> intent.getStringExtra(EXTRA_LOGICAL_ID)?.let { get<dev.handoff.app.sound.HubController>().bringBack(LogicalDeviceId(it)) }
+            ACTION_KEEP_LOAN -> get<dev.handoff.app.sound.CallLender>().keep()
             ACTION_QUIETER -> hub.onCallChoice(AudioEvent.CallMusicQuieter)
             ACTION_PAUSE -> hub.onCallChoice(AudioEvent.CallMusicPause)
             ACTION_RESTORE -> hub.onCallChoice(AudioEvent.CallMusicRestore)
@@ -83,6 +87,9 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
         private const val ACTION_MOVE_HERE = "dev.handoff.action.MOVE_HERE"
         private const val ACTION_STOP = "dev.handoff.action.STOP_SERVICE"
         const val ACTION_TRY_AGAIN = "dev.handoff.action.TRY_AGAIN"
+        const val ACTION_STOP_INCOMING = "dev.handoff.action.STOP_INCOMING"
+        const val ACTION_BRING_BACK = "dev.handoff.action.BRING_BACK"
+        const val ACTION_KEEP_LOAN = "dev.handoff.action.KEEP_LOAN"
         const val ACTION_CANCEL_MOVE = "dev.handoff.action.CANCEL_MOVE"
         const val ACTION_QUIETER = "dev.handoff.action.CALL_QUIETER"
         const val ACTION_PAUSE = "dev.handoff.action.CALL_PAUSE"

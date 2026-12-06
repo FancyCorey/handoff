@@ -86,6 +86,11 @@ data class StatusResponse(
     val devices: List<DeviceReport>,
     /** e.g. "android-phone", "android-tablet", "windows". Optional; added in 0.2. */
     val platform: String? = null,
+    /**
+     * This device is the hub: it keeps the headphones (it makes the calls) and the others play
+     * through it. Optional; added in 0.10. Null from older devices.
+     */
+    val hub: Boolean? = null,
     override val protocolVersion: Int = PROTOCOL_VERSION,
 ) : PeerMessage(), PeerReply
 
@@ -190,6 +195,24 @@ data class SoundStreamOpen(
     override val senderPeerId: String,
     val sampleRate: Int,
     val channels: Int,
+    override val protocolVersion: Int = PROTOCOL_VERSION,
+) : PeerMessage(), PeerRequest
+
+/**
+ * A call in an app on the sender needs the hub's headphones. [active] true: the sender is about to
+ * take them for the call (the hub says so and doesn't fight it). False: the call ended, so the hub
+ * takes them back, unless [keep]. Answered with [Ack]. Added in 0.10; older devices answer UNSUPPORTED_TYPE.
+ */
+@Serializable
+@SerialName("CALL_LOAN")
+data class CallLoan(
+    override val commandId: String,
+    override val timestamp: Long,
+    override val senderPeerId: String,
+    val logicalDeviceId: String,
+    val active: Boolean,
+    /** With [active] false: the call ended but the sender keeps them, so the hub only clears its notice. */
+    val keep: Boolean = false,
     override val protocolVersion: Int = PROTOCOL_VERSION,
 ) : PeerMessage(), PeerRequest
 

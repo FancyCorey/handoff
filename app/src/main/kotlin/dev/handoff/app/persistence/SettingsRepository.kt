@@ -43,6 +43,10 @@ data class AppSettings(
     val appearance: Appearance = Appearance.SYSTEM,
     /** Android 12+: take the colours from the device's wallpaper or theme instead of Handoff teal. */
     val phoneColours: Boolean = true,
+    /** On a device that makes calls: keep the headphones here and let the others play through it (the hub). */
+    val keepHeadphonesHere: Boolean = true,
+    /** On any other device: a call in an app borrows the hub's headphones, and gives them back after. */
+    val borrowForCalls: Boolean = true,
 )
 
 /** How Handoff looks. Applied with Android's own per-app night mode, so the splash screen and system bars follow it. */
@@ -76,6 +80,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         preferSbc = p[PREFER_SBC].orEmpty().mapTo(mutableSetOf(), ::BluetoothDeviceId),
         audioRules = AudioRules.decode(p[AUDIO_RULES]),
         phoneColours = p[PHONE_COLOURS] ?: true,
+        keepHeadphonesHere = p[KEEP_HERE] ?: true,
+        borrowForCalls = p[BORROW_FOR_CALLS] ?: true,
         appearance = p[APPEARANCE]?.let { runCatching { Appearance.valueOf(it) }.getOrNull() } ?: Appearance.SYSTEM,
         autoSwitchMode = p[AUTO_MODE]?.let { runCatching { AutoSwitchMode.valueOf(it) }.getOrNull() } ?: AutoSwitchMode.OFF,
     )
@@ -89,6 +95,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
     suspend fun setNearbyEnabled(value: Boolean) = store.edit { it[NEARBY] = value }
     suspend fun setAppearance(value: Appearance) = store.edit { it[APPEARANCE] = value.name }
     suspend fun setPhoneColours(value: Boolean) = store.edit { it[PHONE_COLOURS] = value }
+    suspend fun setKeepHeadphonesHere(value: Boolean) = store.edit { it[KEEP_HERE] = value }
+    suspend fun setBorrowForCalls(value: Boolean) = store.edit { it[BORROW_FOR_CALLS] = value }
     suspend fun setPreferSbc(device: BluetoothDeviceId, value: Boolean) = store.edit {
         val address = device.address.uppercase()
         val current = it[PREFER_SBC].orEmpty()
@@ -119,5 +127,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val AUDIO_RULES = stringPreferencesKey("audio_rules")
         val APPEARANCE = stringPreferencesKey("appearance")
         val PHONE_COLOURS = booleanPreferencesKey("phone_colours")
+        val KEEP_HERE = booleanPreferencesKey("keep_headphones_here")
+        val BORROW_FOR_CALLS = booleanPreferencesKey("borrow_for_calls")
     }
 }

@@ -117,6 +117,8 @@ class SettingsViewModel(
     fun setPreferred(id: LogicalDeviceId?) = viewModelScope.launch { settings.setPreferredDevice(id) }
 
     fun setPhoneColours(value: Boolean) = viewModelScope.launch { settings.setPhoneColours(value) }
+    fun setKeepHere(value: Boolean) = viewModelScope.launch { settings.setKeepHeadphonesHere(value) }
+    fun setBorrowForCalls(value: Boolean) = viewModelScope.launch { settings.setBorrowForCalls(value) }
 
     /** Saves the choice, then hands it to Android, which recreates the screen in the new look. */
     fun setAppearance(value: Appearance) = viewModelScope.launch {
@@ -197,6 +199,43 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, vm: SettingsVi
                             leadingContent = { RadioButton(selected = s.phoneColours == value, onClick = null) },
                             colors = listColors,
                             modifier = Modifier.selectable(selected = s.phoneColours == value, role = Role.RadioButton) { vm.setPhoneColours(value) },
+                        )
+                    }
+                }
+            }
+
+            // The phone as the hub (docs/DESIGN.md): the device that makes calls keeps the headphones;
+            // every other device chooses what a call in an app does.
+            val device = ThisDevice.noun(context)
+            if (ThisDevice.makesCalls(context)) {
+                SectionLabel("Your headphones live on")
+                SectionCard {
+                    listOf(
+                        true to ("This $device" to "It makes your calls. Your other devices play through it."),
+                        false to ("Whichever device used them last" to "Headphones move between devices, as before"),
+                    ).forEach { (value, text) ->
+                        ListItem(
+                            headlineContent = { Text(text.first) },
+                            supportingContent = { Text(text.second) },
+                            leadingContent = { RadioButton(selected = s.keepHeadphonesHere == value, onClick = null) },
+                            colors = listColors,
+                            modifier = Modifier.selectable(selected = s.keepHeadphonesHere == value, role = Role.RadioButton) { vm.setKeepHere(value) },
+                        )
+                    }
+                }
+            } else {
+                SectionLabel("Calls in apps on this $device")
+                SectionCard {
+                    listOf(
+                        true to ("Borrow the headphones" to "They go back to your phone after the call"),
+                        false to ("Leave them on your phone" to null),
+                    ).forEach { (value, text) ->
+                        ListItem(
+                            headlineContent = { Text(text.first) },
+                            supportingContent = text.second?.let { { Text(it) } },
+                            leadingContent = { RadioButton(selected = s.borrowForCalls == value, onClick = null) },
+                            colors = listColors,
+                            modifier = Modifier.selectable(selected = s.borrowForCalls == value, role = Role.RadioButton) { vm.setBorrowForCalls(value) },
                         )
                     }
                 }

@@ -34,6 +34,7 @@ class PlayElsewhere(
     private val client: SoundStreamClient,
     private val trust: TrustedPeerRepository,
     private val scope: CoroutineScope,
+    private val windows: (PeerId) -> Boolean = { true },
 ) {
     sealed interface State {
         data object Idle : State
@@ -71,7 +72,12 @@ class PlayElsewhere(
             val outlet = (opened as? SoundOpenResult.Playing)?.outlet
             try {
                 if (outlet == null) {
-                    failed = if (opened == SoundOpenResult.NotSupported) "$name needs Handoff 0.9.0 or later." else "$name didn't answer."
+                    failed = when {
+                        opened != SoundOpenResult.NotSupported -> "$name didn't answer."
+                        // A PC takes sound since 0.9.0; a phone as the hub since 0.10.0, and only while it has headphones.
+                        windows(peerId) -> "$name needs Handoff 0.9.0 or later."
+                        else -> "$name needs Handoff 0.10.0 or later, with its headphones connected."
+                    }
                     return@launch
                 }
                 val config = AudioPlaybackCaptureConfiguration.Builder(projection)

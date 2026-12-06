@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /** What a peer said about itself in its latest status reply. */
-data class PeerInfo(val displayName: String, val platform: String?, val bluetoothEnabled: Boolean, val seenAtMs: Long)
+data class PeerInfo(val displayName: String, val platform: String?, val bluetoothEnabled: Boolean, val seenAtMs: Long, val hub: Boolean = false)
 
 /** [OwnershipRepository] that refreshes by sending STATUS_REQUEST to every linked peer. */
 class MeshOwnershipRepository(
@@ -66,7 +66,7 @@ class MeshOwnershipRepository(
             return null
         }
         val now = clock()
-        _peerInfo.update { it + (peer to PeerInfo(response.displayName, response.platform, response.bluetoothEnabled, now)) }
+        _peerInfo.update { it + (peer to PeerInfo(response.displayName, response.platform, response.bluetoothEnabled, now, response.hub == true)) }
         recordSnapshot(
             peer,
             response.devices.map {

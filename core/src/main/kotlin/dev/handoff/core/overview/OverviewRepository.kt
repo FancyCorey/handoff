@@ -51,6 +51,8 @@ data class PeerOverview(
     val probablyOtherNetwork: Boolean = false,
     /** Reachable over Bluetooth nearby, but not over the network. */
     val nearby: Boolean = false,
+    /** It keeps the headphones and the other devices play through it (Handoff 0.10+). */
+    val hub: Boolean = false,
 )
 
 /** A peer-announced headset, used by the mapping screen to link the same headset. */
@@ -132,6 +134,7 @@ class OverviewRepository(
                 platform = info[it.peerId]?.platform,
                 probablyOtherNetwork = !online && p?.lastNetwork != null && here.isNotEmpty() && p.lastNetwork !in here,
                 nearby = p?.nearby == true,
+                hub = info[it.peerId]?.hub == true,
             )
         }
     }.stateIn(appScope, SharingStarted.WhileSubscribed(5_000), emptyList())

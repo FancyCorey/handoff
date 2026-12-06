@@ -51,11 +51,12 @@ class PlayElsewhereActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_PEER = "peer"
 
+        fun intent(context: Context, peerId: String): Intent =
+            Intent(context, PlayElsewhereActivity::class.java).putExtra(EXTRA_PEER, peerId)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
         fun start(context: Context, peerId: String) {
-            context.startActivity(
-                Intent(context, PlayElsewhereActivity::class.java).putExtra(EXTRA_PEER, peerId)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+            context.startActivity(intent(context, peerId))
         }
     }
 }

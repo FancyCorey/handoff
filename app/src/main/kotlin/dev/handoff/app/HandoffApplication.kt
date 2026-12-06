@@ -28,5 +28,8 @@ class HandoffApplication : Application() {
         get<PlaybackCodecSettings>().start()
         // The audio hub follows the runtime: on while Handoff is open or staying reachable.
         get<AudioHub>()
+        // The phone as the hub: what plays through it, and lending its headphones for calls in apps.
+        get<dev.handoff.app.sound.HubController>()
+        get<dev.handoff.app.sound.CallLender>()
     }
 }

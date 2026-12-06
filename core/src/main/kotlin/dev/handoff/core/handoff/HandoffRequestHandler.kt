@@ -5,6 +5,7 @@ import dev.handoff.core.bluetooth.BluetoothAudioController
 import dev.handoff.core.diagnostics.EventLog
 import dev.handoff.core.diagnostics.EventType
 import dev.handoff.core.mesh.protocol.Ack
+import dev.handoff.core.mesh.protocol.CallLoan
 import dev.handoff.core.mesh.protocol.DeviceReport
 import dev.handoff.core.mesh.protocol.ErrorCode
 import dev.handoff.core.mesh.protocol.ErrorReply
@@ -37,6 +38,10 @@ class HandoffRequestHandler(
     private val clock: () -> Long = System::currentTimeMillis,
     /** This host's platform label, announced to peers (see [Platforms]). */
     private val platform: String = Platforms.UNKNOWN,
+    /** Whether this device is the hub now (see [StatusResponse.hub]). */
+    private val hub: () -> Boolean = { false },
+    /** A linked device borrows ([CallLoan.active]) or returns this hub's headphones for a call; null where nothing lends them. */
+    private val callLoan: (suspend (from: PeerId, logicalId: LogicalDeviceId, loan: CallLoan) -> Unit)? = null,
 ) : PeerRequestHandler {
 
     override suspend fun handle(from: PeerId, message: PeerMessage): PeerMessage {
@@ -63,6 +68,7 @@ class HandoffRequestHandler(
                 bluetoothEnabled = bluetooth.adapterState.value == AdapterState.ON,
                 devices = localReports(),
                 platform = platform,
+                hub = hub(),
             )
             is ReleaseAudioDevice -> {
                 if (message.requestingPeerId != from.value) {
@@ -97,6 +103,14 @@ class HandoffRequestHandler(
                     EventType.OWNERSHIP_UPDATE_RECEIVED, logicalId, from,
                     mapOf("connected" to message.senderConnected.toString(), "generation" to message.generation.toString()),
                 )
+                Ack(PeerMessage.newCommandId(), clock(), self, inReplyTo = message.commandId)
+            }
+            is CallLoan -> {
+                val lend = callLoan ?: return error(message, ErrorCode.UNSUPPORTED_TYPE, "CallLoan")
+                val logicalId = LogicalDeviceId(message.logicalDeviceId)
+                if (devices.find(logicalId) == null) return error(message, ErrorCode.MALFORMED, "unknown headset")
+                events.record(EventType.OWNERSHIP_UPDATE_RECEIVED, logicalId, from, mapOf("callLoan" to message.active.toString()))
+                lend(from, logicalId, message)
                 Ack(PeerMessage.newCommandId(), clock(), self, inReplyTo = message.commandId)
             }
             else -> error(message, ErrorCode.UNSUPPORTED_TYPE, message::class.simpleName ?: "unknown")

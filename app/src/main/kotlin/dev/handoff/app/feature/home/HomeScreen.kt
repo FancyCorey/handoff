@@ -119,11 +119,13 @@ import dev.handoff.core.text.HandoffTexts
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import dev.handoff.app.sound.PlayElsewhere
+import dev.handoff.app.sound.HubMixer
 import dev.handoff.app.sound.PlayElsewhereActivity
 import dev.handoff.app.sound.SoundShareService
 import dev.handoff.core.handoff.Platforms
@@ -138,8 +140,21 @@ class HomeViewModel(
     private val settings: SettingsRepository,
     private val hub: AudioHub,
     private val play: PlayElsewhere,
+    private val mixer: HubMixer,
 ) : ViewModel() {
     val playing: StateFlow<PlayElsewhere.State> = play.state
+
+    /** What plays through this device as the hub, while anything does. */
+    val mix: StateFlow<HubMix?> = combine(mixer.sources, mixer.output, mixer.pausedForCall, hub.call, settings.settings) { sources, output, paused, call, s ->
+        if (sources.isEmpty() || output == null) {
+            null
+        } else {
+            HubMix(output, sources, paused, call.inCall, s.audioRules.duringCalls == dev.handoff.core.audio.CallMusic.TURN_DOWN)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setSourceLevel(peerId: String, percent: Int) = mixer.setLevel(dev.handoff.core.model.PeerId(peerId), percent)
+    fun stopSource(peerId: String) = mixer.stop(dev.handoff.core.model.PeerId(peerId))
     fun stopPlaying(context: android.content.Context) = context.startService(SoundShareService.stopIntent(context))
     val update: StateFlow<String?> = updates.newerVersion
     val devices: StateFlow<List<DeviceOverview>> = overview.devices
@@ -199,6 +214,14 @@ fun HomeScreen(
     val devices by vm.devices.collectAsStateWithLifecycle()
     val peers by vm.peers.collectAsStateWithLifecycle()
     val playing by vm.playing.collectAsStateWithLifecycle()
+    val mix by vm.mix.collectAsStateWithLifecycle()
+    // Linked PCs, and the hub while it holds headphones set up here (docs/DESIGN.md, "The phone as the hub").
+    val playTargets = peers.mapNotNull { p ->
+        when {
+            p.platform == Platforms.WINDOWS -> PlayTarget(p.peer.peerId.value, p.peer.displayName, p.online)
+            else -> dev.handoff.core.overview.Hub.holdsMine(p, devices)?.let { d -> PlayTarget(p.peer.peerId.value, p.peer.displayName, p.online, holds = d.device.displayName) }
+        }
+    }.sortedByDescending { it.holds != null }
     val selfName by vm.selfName.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
     val stages by vm.stages.collectAsStateWithLifecycle()
@@ -336,10 +359,13 @@ fun HomeScreen(
             onTurnOnReachable = { vm.turnOnReachable(context.applicationContext) },
             onMedia = vm::setMedia,
             onRules = { change -> vm.updateRules(change); paired = vm.pairedAudio() },
-            playTargets = peers.filter { it.platform == Platforms.WINDOWS }.map { PlayTarget(it.peer.peerId.value, it.peer.displayName, it.online) },
+            playTargets = playTargets,
             playing = playing,
             onPlay = { id -> PlayElsewhereActivity.start(context, id) },
             onStopPlay = { vm.stopPlaying(context) },
+            mix = mix,
+            onSourceLevel = vm::setSourceLevel,
+            onStopSource = vm::stopSource,
         )
     }
 
@@ -367,7 +393,7 @@ fun HomeScreen(
                         if (!showSound) return@LaunchedEffect
                         if (!wide) {
                             snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
-                            val hubItems = (if (reachable) 3 else 4) + (if (peers.any { it.platform == Platforms.WINDOWS }) 1 else 0)
+                            val hubItems = (if (reachable) 3 else 4) + (if (playTargets.isNotEmpty()) 1 else 0) + (if (mix?.sources?.isNotEmpty() == true) 1 else 0)
                             listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - hubItems).coerceAtLeast(0))
                         }
                         onSoundShown()
