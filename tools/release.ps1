@@ -44,7 +44,8 @@ $out = "$root\build\release\v$version"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 
-Copy-Item (Get-ChildItem "$root\app\build\outputs\apk\github\release\*.apk" | Select-Object -First 1).FullName "$out\Handoff-$version.apk"
+# Exact names: the output folders keep every earlier version, so a wildcard picked an old build.
+Copy-Item "$root\app\build\outputs\apk\github\release\Handoff-$version-github-release.apk" "$out\Handoff-$version.apk" -ErrorAction Stop
 Copy-Item "$root\desktop\build\compose\binaries\main\msi\Handoff-$version.msi" "$out\Handoff-$version.msi"
 Copy-Item "$root\desktop\build\compose\binaries\main\exe\Handoff-$version.exe" "$out\Handoff-$version-setup.exe"
 Compress-Archive -Path "$root\desktop\build\compose\binaries\main\app\Handoff" -DestinationPath "$out\Handoff-$version-windows-portable.zip"
@@ -60,7 +61,7 @@ if ($PlayBundle) {
     $play = "$root\build\release\play-v$version"
     if (Test-Path $play) { Remove-Item -Recurse -Force $play }
     New-Item -ItemType Directory -Force $play | Out-Null
-    Copy-Item (Get-ChildItem "$root\app\build\outputs\bundle\playRelease\*.aab" | Select-Object -First 1).FullName "$play\Handoff-$version-play.aab"
+    Copy-Item "$root\app\build\outputs\bundle\playRelease\Handoff-$version-play-release.aab" "$play\Handoff-$version-play.aab" -ErrorAction Stop
     Write-Host "Google Play bundle: $play\Handoff-$version-play.aab (upload it in Play Console; it is not published on GitHub)"
 }
 
